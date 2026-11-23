@@ -1,19 +1,20 @@
 services:
   purenav:
     image: ghcr.io/j9kkk/purenav:latest
-    # For local builds, replace the line above with a build stanza:
+    # 本地从源码构建时，可注释上一行并取消下行注释：
     # build: .
     container_name: purenav
     restart: unless-stopped
     ports:
-      # Host port is configurable because 8080 is commonly taken; container always listens on 8080.
       - '${PURENAV_PORT:-8090}:8080'
     environment:
       TZ: Asia/Shanghai
-      # PURE_SESSION_TTL_DAYS: 7
-      # PURE_TRUST_PROXY: '1'      # enable when behind a reverse proxy
-      # PURE_SECURE_COOKIE: '1'    # require HTTPS for the session cookie
-      # LOG_LEVEL: info
+      PURE_DATA_DIR: /data
+      # 首次初始化时的管理员密码（若 /data 下已有旧版 purenav.db，会自动继承旧管理员密码）
+      # ADMIN_PASSWORD: admin123
+      # PURE_SESSION_TTL_DAYS: 14
+      # PURE_TRUST_PROXY: '1'
+      # PURE_SECURE_COOKIE: '1'
     volumes:
       - ./data:/data
     healthcheck:
