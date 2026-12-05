@@ -619,6 +619,8 @@
     /* Unified Top Utility & Spotlight Bar */
     .ws-topbar {
       display: flex;
+      container: workspace-header / inline-size;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
       margin-bottom: 20px;
@@ -659,6 +661,16 @@
 
     /* Spotlight Capsule inside Workspace Topbar */
     .spotlight-wrap { position: relative; flex: 1; min-width: 0; }
+
+    /* The sidebar changes the available width even when the viewport stays put. */
+    @container workspace-header (max-width: 840px) {
+      .spotlight-wrap { order: 1; flex: 0 0 100%; }
+    }
+    @container workspace-header (max-width: 340px) {
+      .ws-topbar .quick-capture-top-btn { width: 40px; padding: 0; }
+      .quick-capture-top-btn > span { display: none; }
+    }
+
     .spotlight-bar {
       display: flex;
       align-items: center;
@@ -979,13 +991,6 @@
       gap: 28px;
       flex: 1;
     }
-    .sections-container.density-instant-swap .bm-card,
-    .sections-container.density-instant-swap .bm-icon-box,
-    .sections-container.density-instant-swap .cat-section,
-    .sections-container.density-instant-swap .cat-header {
-      transition: none !important;
-    }
-
     .cat-section {
       transition: opacity 0.2s ease;
       content-visibility: auto;
@@ -1090,6 +1095,10 @@
       border-radius: 18px;
       transition: background 0.16s ease;
     }
+    /* Reserve card-sized grid cells until the section approaches the viewport. */
+    .preview-placeholder { height: 66px; pointer-events: none; }
+    body[data-density="compact"] .preview-placeholder { height: 55px; }
+    body[data-density="list"] .preview-placeholder { height: 46px; }
     .bookmarks-grid.drop-zone-active {
       background: var(--accent-soft);
       outline: 2px dashed rgba(0, 122, 255, 0.45);
@@ -1100,9 +1109,10 @@
       position: relative;
       display: flex;
       align-items: center;
+      --card-radius: var(--radius-card);
       gap: 12px;
       padding: 12px 13px;
-      border-radius: var(--radius-card);
+      border-radius: var(--card-radius);
       background: var(--glass-bg);
       backdrop-filter: saturate(185%) blur(22px);
       -webkit-backdrop-filter: saturate(185%) blur(22px);
@@ -1119,6 +1129,10 @@
       -webkit-backdrop-filter: none;
       background: var(--glass-bg-strong);
       box-shadow: var(--glass-specular), 0 2px 8px rgba(20, 34, 62, 0.05);
+    }
+    /* Large collections should spend frames on content, not animated wallpaper. */
+    body.large-dataset .orb {
+      animation-play-state: paused;
     }
     html[data-theme="dark"] body.large-dataset .bm-card {
       box-shadow: var(--glass-specular), 0 2px 10px rgba(0, 0, 0, 0.24);
@@ -1148,7 +1162,7 @@
 
     /* Density Modes */
     body[data-density="compact"] .bookmarks-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 9px; }
-    body[data-density="compact"] .bm-card { padding: 9px 10px; border-radius: 14px; }
+    body[data-density="compact"] .bm-card { --card-radius: 14px; padding: 9px 10px; border-radius: var(--card-radius); }
     body[data-density="compact"] .bm-link-overlay { gap: 9px; }
     body[data-density="compact"] .bm-icon-box { width: 30px; height: 30px; border-radius: 8px; }
     body[data-density="compact"] .bm-icon-img { width: 18px; height: 18px; }
@@ -1157,7 +1171,7 @@
     body[data-density="compact"] .bm-desc { font-size: 0.72rem; }
 
     body[data-density="list"] .bookmarks-grid { grid-template-columns: 1fr; gap: 6px; }
-    body[data-density="list"] .bm-card { padding: 8px 14px; border-radius: 13px; }
+    body[data-density="list"] .bm-card { --card-radius: 13px; padding: 8px 14px; border-radius: var(--card-radius); }
     body[data-density="list"] .bm-card:hover { transform: translateY(-1px); }
     body[data-density="list"] .bm-card:active { transform: translateY(0) scale(0.997); }
     body[data-density="list"] .bm-icon-box { width: 28px; height: 28px; border-radius: 8px; }
@@ -1272,21 +1286,46 @@
     .bm-card.batch-selected .bm-check { background: var(--accent); border-color: var(--accent); transform: scale(1.04); }
     .bm-card.batch-selected .bm-check::after { transform: rotate(42deg) scale(1); opacity: 1; }
 
-    /* Shared Single Hover Card Action Flyout */
+    /* Compact edge-docked 3-button flyout flush with the card's top and right borders. */
     .card-actions-flyout {
       display: none;
       position: absolute;
-      top: 7px;
-      right: 7px;
-      gap: 3px;
-      padding: 2px;
-      border-radius: 10px;
-      background: var(--glass-modal);
-      border: 1px solid var(--glass-border);
-      box-shadow: 0 4px 12px rgba(18, 28, 48, 0.12);
+      inset-block-start: 0;
+      inset-inline-end: 0;
+      align-items: center;
+      gap: 1px;
+      padding: 1px 5px 1px 4px;
+      border-radius: 0 calc(var(--card-radius, var(--radius-card)) - 1px) 0 10px;
+      background: var(--keycap-bg);
       z-index: 6;
     }
-    body.is-admin .bm-card > .card-actions-flyout { display: flex; }
+    body.is-admin:not(.batch-mode) .bm-card > .card-actions-flyout { display: flex; }
+    body.is-admin:not(.batch-mode) .bm-card:has(> .card-actions-flyout) .bm-title {
+      padding-inline-end: 72px;
+    }
+    body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) {
+      padding-inline-end: 88px;
+    }
+    body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) .bm-title {
+      padding-inline-end: 0;
+    }
+    .card-action-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-secondary);
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    html[data-theme="dark"] .card-action-btn { color: rgba(242, 245, 250, 0.78); }
+    .card-action-btn:hover, .card-action-btn:focus-visible { background: var(--glass-bg-hover); color: var(--ink-primary); }
+    .card-action-btn.danger:hover, .card-action-btn.danger:focus-visible { background: var(--danger-soft); color: var(--danger); }
+    @media (pointer: coarse) {
+      .card-action-btn { width: 24px; height: 22px; }
+      body.is-admin:not(.batch-mode) .bm-card:has(> .card-actions-flyout) .bm-title { padding-inline-end: 78px; }
+      body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) { padding-inline-end: 94px; }
+    }
 
     /* Floating Batch Action Bar */
     .batch-bar {
@@ -1589,6 +1628,10 @@
       .bm-card { padding: 10px; gap: 9px; }
       .bm-icon-box { width: 34px; height: 34px; border-radius: 9px; }
       .bm-icon-img { width: 19px; height: 19px; }
+      .preview-placeholder { height: 60px; }
+      body[data-density="list"] .bm-title { flex: 0 1 44%; }
+      body[data-density="list"] .bm-info { gap: 8px; }
+      body[data-density="list"] .bm-host-pill { max-width: 30%; }
       .density-switch { display: none; }
       .swatch-grid { grid-template-columns: repeat(3, 1fr); }
       .back-top-btn { right: 14px; bottom: 18px; }
@@ -1711,7 +1754,7 @@
           </button>
         </div>
 
-        <button class="pill-btn quick-capture-top-btn" id="quickCaptureTopBtn" type="button" title="1 秒快速收录新网页 (按 N)">
+        <button class="pill-btn quick-capture-top-btn" id="quickCaptureTopBtn" type="button" aria-label="快速收录" title="1 秒快速收录新网页 (按 N)">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><use href="#ic-plus"></use></svg>
           <span>快速收录</span>
           <span class="keycap">N</span>
@@ -2050,7 +2093,7 @@
       <symbol id="ic-sidebar" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" /><line x1="9" y1="3" x2="9" y2="21" /></symbol>
       <symbol id="ic-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></symbol>
       <symbol id="ic-edit" viewBox="0 0 24 24"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></symbol>
-      <symbol id="ic-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></symbol>
+      <symbol id="ic-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></symbol>
       <symbol id="ic-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></symbol>
       <symbol id="ic-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9" /></symbol>
       <symbol id="ic-chev-right" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18" /></symbol>
@@ -2060,14 +2103,14 @@
 
   <!-- Single Shared Floating Card Admin Action Bar -->
   <div class="card-actions-flyout" id="cardActionsFlyout" aria-label="快捷管理操作">
-    <button type="button" class="mini-icon-btn" id="flyoutPinBtn" title="设为常用置顶" aria-label="置顶或取消置顶">
-      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-star"></use></svg>
+    <button type="button" class="card-action-btn" id="flyoutPinBtn" title="设为常用置顶" aria-label="置顶或取消置顶">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-star"></use></svg>
     </button>
-    <button type="button" class="mini-icon-btn" id="flyoutEditBtn" title="编辑网址" aria-label="编辑网址">
-      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-edit"></use></svg>
+    <button type="button" class="card-action-btn" id="flyoutEditBtn" title="编辑网址" aria-label="编辑网址">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-edit"></use></svg>
     </button>
-    <button type="button" class="mini-icon-btn danger" id="flyoutDelBtn" title="删除网址" aria-label="删除网址">
-      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-trash"></use></svg>
+    <button type="button" class="card-action-btn danger" id="flyoutDelBtn" title="删除网址" aria-label="删除网址">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-trash"></use></svg>
     </button>
   </div>
 
@@ -2246,39 +2289,104 @@
       const PREVIEW_LIMITS = { comfort: 12, compact: 18, list: 15 };
       const $ = (id) => document.getElementById(id);
 
+      // Derived indexes are shared by rendering, navigation and search. Rebuilding
+      // them once per data mutation avoids repeated O(categories × bookmarks) scans.
+      const derived = {
+        categoriesRef: null,
+        bookmarksRef: null,
+        categoryById: new Map(),
+        primary: [],
+        subsByParent: new Map(),
+        directCounts: new Map(),
+        totalCounts: new Map(),
+        pathById: new Map(),
+        bookmarkById: new Map(),
+        bookmarksByCategory: new Map(),
+        bookmarksByPrimary: new Map(),
+        pinned: [],
+      };
+
+      function invalidateDerived() {
+        derived.categoriesRef = null;
+        derived.bookmarksRef = null;
+      }
+
+      function ensureDerived() {
+        const categories = state.data.categories;
+        const bookmarks = state.data.bookmarks;
+        if (derived.categoriesRef === categories && derived.bookmarksRef === bookmarks) return;
+
+        derived.categoriesRef = categories;
+        derived.bookmarksRef = bookmarks;
+        derived.categoryById = new Map(categories.map((c) => [c.id, c]));
+        derived.primary = categories.filter((c) => !c.parentId);
+        derived.subsByParent = new Map();
+        for (const c of categories) {
+          if (!c.parentId) continue;
+          const list = derived.subsByParent.get(c.parentId);
+          if (list) list.push(c);
+          else derived.subsByParent.set(c.parentId, [c]);
+        }
+
+        derived.pathById = new Map();
+        for (const c of categories) {
+          const parent = c.parentId ? derived.categoryById.get(c.parentId) : null;
+          derived.pathById.set(c.id, parent ? `${parent.name} › ${c.name}` : c.name);
+        }
+
+        derived.directCounts = new Map();
+        derived.bookmarkById = new Map();
+        derived.bookmarksByCategory = new Map();
+        derived.bookmarksByPrimary = new Map();
+        derived.pinned = [];
+        for (const bm of bookmarks) {
+          derived.bookmarkById.set(bm.id, bm);
+          const direct = derived.directCounts.get(bm.categoryId) || 0;
+          derived.directCounts.set(bm.categoryId, direct + 1);
+          let list = derived.bookmarksByCategory.get(bm.categoryId);
+          if (list) list.push(bm);
+          else derived.bookmarksByCategory.set(bm.categoryId, [bm]);
+          if (bm.pinned) derived.pinned.push(bm);
+          const cat = derived.categoryById.get(bm.categoryId);
+          const primaryId = cat?.parentId || cat?.id || derived.primary[0]?.id;
+          if (primaryId) {
+            list = derived.bookmarksByPrimary.get(primaryId);
+            if (list) list.push(bm);
+            else derived.bookmarksByPrimary.set(primaryId, [bm]);
+          }
+        }
+        derived.totalCounts = new Map(derived.directCounts);
+        for (const c of categories) {
+          if (c.parentId) {
+            derived.totalCounts.set(c.parentId, (derived.totalCounts.get(c.parentId) || 0) + (derived.directCounts.get(c.id) || 0));
+          }
+        }
+      }
+
       // ---------------- Two-Level Hierarchy Helpers ----------------
       function getPrimaryCategories() {
-        return state.data.categories.filter((c) => !c.parentId);
+        ensureDerived();
+        return derived.primary;
       }
 
       function getSubCategories(parentId) {
-        return state.data.categories.filter((c) => c.parentId === parentId);
+        ensureDerived();
+        return derived.subsByParent.get(parentId) || [];
       }
 
       function getCatById(catId) {
-        return state.data.categories.find((c) => c.id === catId) || null;
+        ensureDerived();
+        return derived.categoryById.get(catId) || null;
       }
 
       function getCategoryPathLabel(catId) {
-        const cat = getCatById(catId);
-        if (!cat) return '';
-        if (!cat.parentId) return cat.name;
-        const parent = getCatById(cat.parentId);
-        return parent ? `${parent.name} › ${cat.name}` : cat.name;
+        ensureDerived();
+        return derived.pathById.get(catId) || '';
       }
 
       function buildCategoryCountsMap() {
-        const direct = new Map();
-        for (const bm of state.data.bookmarks) {
-          direct.set(bm.categoryId, (direct.get(bm.categoryId) || 0) + 1);
-        }
-        const total = new Map(direct);
-        for (const c of state.data.categories) {
-          if (c.parentId) {
-            total.set(c.parentId, (total.get(c.parentId) || 0) + (direct.get(c.id) || 0));
-          }
-        }
-        return { direct, total };
+        ensureDerived();
+        return { direct: derived.directCounts, total: derived.totalCounts };
       }
 
       function buildTwoLevelSelectHtml(selectedId) {
@@ -2401,13 +2509,10 @@
       }
 
       function rebuildSearchIndex() {
-        const pathCache = new Map();
-        for (const c of state.data.categories) {
-          pathCache.set(c.id, getCategoryPathLabel(c.id));
-        }
+        ensureDerived();
         state.searchIndex.clear();
         for (const bm of state.data.bookmarks) {
-          indexSingleBookmark(bm, pathCache.get(bm.categoryId) || '');
+          indexSingleBookmark(bm, derived.pathById.get(bm.categoryId) || '');
         }
       }
 
@@ -2606,6 +2711,7 @@
       }
 
       async function persistState(toastMsg, opts = {}) {
+        invalidateDerived();
         if (state.serverMode) {
           const res = await apiFetch('/api/state', {
             method: 'PUT',
@@ -2915,9 +3021,7 @@
         return Math.ceil(Math.max(1, itemCount) / estCols) * estRowH + (hasMoreBar ? 82 : 42);
       }
 
-      let densityAnimToken = 0;
-      let densityCleanupTimer = null;
-      let flipActiveEls = [];
+      const densityAnimations = new Set();
 
       function updateDensitySwitchUI(density, animate = false) {
         const order = ['comfort', 'compact', 'list'];
@@ -2925,32 +3029,16 @@
         const slider = $('densitySlider');
         if (slider) {
           slider.style.setProperty('--idx', String(idx));
-          if (animate) {
-            slider.classList.remove('gliding');
-            void slider.offsetWidth;
-            slider.classList.add('gliding');
-          }
+          if (animate) slider.classList.add('gliding');
         }
         $('densitySwitch').querySelectorAll('.density-btn').forEach((btn) => {
           const isActive = btn.dataset.density === density;
           btn.classList.toggle('active', isActive);
-          btn.classList.remove('popping');
-          if (isActive && animate) {
-            void btn.offsetWidth;
-            btn.classList.add('popping');
-          }
+          btn.classList.toggle('popping', isActive && animate);
         });
       }
 
-      function clearFlipInlineStyles(els) {
-        for (const el of els) {
-          if (!el || !el.isConnected) continue;
-          el.style.removeProperty('transition');
-          el.style.removeProperty('transform');
-          el.style.removeProperty('opacity');
-          el.style.removeProperty('will-change');
-        }
-      }
+      $('densitySlider').addEventListener('animationend', () => $('densitySlider').classList.remove('gliding'));
 
       function collectViewportFlipTargets(container, maxCards = 32) {
         const vh = window.innerHeight;
@@ -2983,134 +3071,52 @@
       function applyDensity(density, animateFlip = false) {
         const allowed = ['comfort', 'compact', 'list'];
         const nextDensity = allowed.includes(density) ? density : 'comfort';
+        const container = $('sectionsContainer');
+        const animate = animateFlip && typeof container.animate === 'function' &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const from = animate ? collectViewportFlipTargets(container) : null;
+        for (const animation of densityAnimations) animation.cancel();
+        densityAnimations.clear();
+
         state.density = nextDensity;
         store.set('lume_density', nextDensity);
-        updateDensitySwitchUI(nextDensity, animateFlip);
-
-        const container = $('sectionsContainer');
-        if (!animateFlip || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          document.body.setAttribute('data-density', nextDensity);
-          return;
-        }
-
-        // 0ms Viewport-Scoped FLIP + Scroll Anchor Stability (locked 60/120Hz even at 1,000 links!)
-        const token = ++densityAnimToken;
-        clearTimeout(densityCleanupTimer);
+        updateDensitySwitchUI(nextDensity, animate);
         parkCardFlyout();
         activeSheenCard = null;
         activeSheenRect = null;
-
-        // 1. FIRST: Capture current visual rects (even mid-flight if user clicks rapidly!)
-        const firstTargets = collectViewportFlipTargets(container, 32);
-        const firstRects = new Map();
-        for (const item of firstTargets.cards) firstRects.set(item.el, item.rect);
-        for (const item of firstTargets.headers) firstRects.set(item.el, item.rect);
-
-        // Lock visual scroll anchor (prefer first visible header below topbar, fallback to first visible card)
-        let anchorEl = null;
-        let anchorOldTop = 0;
-        if (window.scrollY > 40) {
-          const anchorHead = firstTargets.headers.find((h) => h.rect.top >= 48);
-          const anchorCard = firstTargets.cards.find((c) => c.rect.top >= 48);
-          const chosen = anchorHead || anchorCard || firstTargets.cards[0] || firstTargets.headers[0];
-          if (chosen) {
-            anchorEl = chosen.el;
-            anchorOldTop = chosen.rect.top;
-          }
-        }
-
-        // Clear any previous in-flight inline transforms before measuring new layout
-        clearFlipInlineStyles(flipActiveEls);
-        flipActiveEls = [];
-
-        // 2. LAST: Apply new layout instantaneously in 1 frame (zero transitions on off-screen 970 cards)
-        container.classList.add('density-instant-swap');
         document.body.setAttribute('data-density', nextDensity);
-        container.querySelectorAll('.cat-section[data-section-cat]').forEach((sec) => {
-          const isCollapsed = sec.classList.contains('collapsed');
-          const grid = sec.querySelector('.bookmarks-grid');
-          const count = grid ? grid.children.length : 1;
-          const hasMore = Boolean(sec.querySelector('.section-more-bar'));
-          sec.style.setProperty('--est-h', `${estimateSectionHeight(count, hasMore, isCollapsed)}px`);
-        });
-
-        // Compensate scroll so user's current visual anchor never jumps away
-        if (anchorEl && anchorEl.isConnected) {
-          const anchorNewTop = anchorEl.getBoundingClientRect().top;
-          const scrollDelta = anchorNewTop - anchorOldTop;
-          if (Math.abs(scrollDelta) > 2) {
-            window.scrollTo(0, Math.max(0, window.scrollY + scrollDelta));
-          }
+        for (const section of container.querySelectorAll('[data-section-cat]')) {
+          const count = section.querySelector('.bookmarks-grid')?.children.length || 1;
+          const hasMore = Boolean(section.querySelector('.section-more-bar'));
+          section.style.setProperty('--est-h', `${estimateSectionHeight(count, hasMore, section.classList.contains('collapsed'))}px`);
         }
+        schedulePageScrollMeasure(60);
+        if (!from) return;
 
-        // Collect post-swap viewport elements
-        const lastTargets = collectViewportFlipTargets(container, 32);
-        const vh = window.innerHeight;
-        const maxGlideDist = vh * 1.15;
-        const movingEls = [];
-        const enteringEls = [];
-
-        // 3. INVERT: Offset every visible card/header back to its old visual position via pure GPU translate3d
-        const allLast = [...lastTargets.headers, ...lastTargets.cards];
-        for (const { el, rect: lastRect } of allLast) {
-          const oldRect = firstRects.get(el);
-          if (oldRect) {
-            const dx = oldRect.left - lastRect.left;
-            const dy = oldRect.top - lastRect.top;
-            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-            if (Math.abs(dy) > maxGlideDist) {
-              // Came from far away -> gentle enter instead of flying across entire screen
-              el.style.transition = 'none';
-              el.style.opacity = '0';
-              el.style.transform = 'translate3d(0, 12px, 0)';
-              el.style.willChange = 'transform, opacity';
-              enteringEls.push(el);
-            } else {
-              el.style.transition = 'none';
-              el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-              el.style.willChange = 'transform';
-              movingEls.push(el);
-            }
-          } else if (el.classList.contains('bm-card')) {
-            // Newly revealed card entering viewport (e.g., comfort -> compact fits more items)
-            el.style.transition = 'none';
-            el.style.opacity = '0';
-            el.style.transform = 'translate3d(0, 14px, 0)';
-            el.style.willChange = 'transform, opacity';
-            enteringEls.push(el);
-          }
+        // Read the new geometry once, then play transform-only animations without
+        // a forced style flush to commit temporary inverted CSS styles.
+        const first = [...from.headers, ...from.cards];
+        const anchor = window.scrollY > 40 && (first.find(({ rect }) => rect.top >= 48) || first[0]);
+        const scrollY = window.scrollY;
+        const rawShift = anchor ? anchor.el.getBoundingClientRect().top - anchor.rect.top : 0;
+        const shift = Math.abs(rawShift) > 2 ? Math.min(Math.max(scrollY + rawShift, 0), Math.max(0, document.documentElement.scrollHeight - innerHeight)) - scrollY : 0;
+        const moves = [];
+        for (const { el, rect } of first) {
+          const next = el.getBoundingClientRect();
+          const x = rect.left - next.left;
+          const y = rect.top - next.top + shift;
+          if (Math.abs(x) >= 0.5 || Math.abs(y) >= 0.5) moves.push({ el, x, y });
         }
-
-        flipActiveEls = [...movingEls, ...enteringEls];
-
-        // Force single style commit so browser locks inverted starting positions
-        void container.offsetWidth;
-        container.classList.remove('density-instant-swap');
-
-        // 4. PLAY on next animation frame (100% reliable FLIP trigger across Edge/Chrome/Safari/Firefox)
-        requestAnimationFrame(() => {
-          if (token !== densityAnimToken) return;
-          const easeCurve = 'cubic-bezier(0.22, 1, 0.36, 1)';
-          for (const el of movingEls) {
-            el.style.transition = `transform 340ms ${easeCurve}`;
-            el.style.transform = 'translate3d(0, 0, 0)';
-          }
-          enteringEls.forEach((el, i) => {
-            const delay = Math.min(i * 12, 96);
-            el.style.transition = `transform 320ms ${easeCurve} ${delay}ms, opacity 240ms ease ${delay}ms`;
-            el.style.opacity = '1';
-            el.style.transform = 'translate3d(0, 0, 0)';
-          });
-        });
-
-        if (typeof schedulePageScrollMeasure === 'function') schedulePageScrollMeasure(60);
-
-        // 5. CLEANUP inline styles once animation completes
-        densityCleanupTimer = setTimeout(() => {
-          if (token !== densityAnimToken) return;
-          clearFlipInlineStyles(flipActiveEls);
-          flipActiveEls = [];
-        }, 480);
+        if (shift) window.scrollTo(0, scrollY + shift);
+        for (const { el, x, y } of moves) {
+          if (Math.abs(y) > innerHeight * 1.15) continue;
+          const animation = el.animate([
+            { transform: `translate3d(${x}px, ${y}px, 0)` },
+            { transform: 'none' },
+          ], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          densityAnimations.add(animation);
+          animation.onfinish = animation.oncancel = () => densityAnimations.delete(animation);
+        }
       }
 
       function syncClockVisibility() {
@@ -3264,7 +3270,7 @@
         const kw = state.treeFilter.trim().toLowerCase();
         const { direct, total } = buildCategoryCountsMap();
         const totalAll = state.data.bookmarks.length;
-        const pinnedCount = state.data.bookmarks.filter((b) => b.pinned).length;
+        const pinnedCount = derived.pinned.length;
         const primaries = getPrimaryCategories();
 
         // Validate activeCatId still exists
@@ -3297,10 +3303,8 @@
 
         for (const p of primaries) {
           const subs = getSubCategories(p.id);
-          const pNameL = p.name.toLowerCase();
-          const pPy = getPinyinInitials(p.name);
-          const pMatch = !kw || pNameL.includes(kw) || pPy.includes(kw);
-          const matchedSubs = subs.filter((s) => pMatch || s.name.toLowerCase().includes(kw) || getPinyinInitials(s.name).includes(kw));
+          const pMatch = !kw || p.name.toLowerCase().includes(kw) || getPinyinInitials(p.name).includes(kw);
+          const matchedSubs = pMatch ? subs : subs.filter((s) => s.name.toLowerCase().includes(kw) || getPinyinInitials(s.name).includes(kw));
           if (!pMatch && matchedSubs.length === 0) continue;
 
           const isExpanded = kw ? true : state.expandedTreeCats.has(p.id);
@@ -3342,16 +3346,19 @@
       function updateSidebarCountsInPlace() {
         const { direct, total } = buildCategoryCountsMap();
         const tree = $('sidebarTree');
-        const allEl = tree.querySelector('[data-cnt-all]');
-        if (allEl) allEl.textContent = String(state.data.bookmarks.length);
-        const pinEl = tree.querySelector('[data-cnt-pinned]');
-        if (pinEl) pinEl.textContent = String(state.data.bookmarks.filter((b) => b.pinned).length);
-        for (const c of state.data.categories) {
-          const el = tree.querySelector(`[data-cnt-cat="${CSS.escape(c.id)}"]`);
-          if (el) el.textContent = String(c.parentId ? (direct.get(c.id) || 0) : (total.get(c.id) || 0));
+        const setText = (el, value) => {
+          if (el && el.textContent !== value) el.textContent = value;
+        };
+        setText(tree.querySelector('[data-cnt-all]'), String(state.data.bookmarks.length));
+        setText(tree.querySelector('[data-cnt-pinned]'), String(derived.pinned.length));
+        for (const el of tree.querySelectorAll('[data-cnt-cat]')) {
+          const id = el.dataset.cntCat;
+          const counts = derived.categoryById.get(id)?.parentId ? direct : total;
+          setText(el, String(counts.get(id) || 0));
         }
         const { categories, bookmarks } = state.data;
-        $('footerEl').textContent = `共收录 ${bookmarks.length} 个常用网址 · ${getPrimaryCategories().length} 个一级大类 · ${categories.filter((c) => c.parentId).length} 个二级子目录`;
+        const roots = derived.primary.length;
+        setText($('footerEl'), `共收录 ${bookmarks.length} 个常用网址 · ${roots} 个一级大类 · ${categories.length - roots} 个二级子目录`);
       }
 
       // ---------------- Breadcrumb & Context Header ----------------
@@ -3369,7 +3376,7 @@
         }
 
         if (state.view === 'pinned') {
-          const cnt = state.data.bookmarks.filter((b) => b.pinned).length;
+          const cnt = derived.pinned.length;
           bc.innerHTML = `<button type="button" class="crumb-btn" data-crumb="all">全部收藏</button><span class="crumb-sep">›</span><span>常用置顶</span>`;
           heading.innerHTML = `常用置顶<span class="ws-heading-meta">${cnt} 项</span>`;
           collapseBtn.style.display = 'none';
@@ -3381,14 +3388,13 @@
           if (cat) {
             if (cat.parentId) {
               const parent = getCatById(cat.parentId);
-              const cnt = state.data.bookmarks.filter((b) => b.categoryId === cat.id).length;
+              const cnt = derived.directCounts.get(cat.id) || 0;
               bc.innerHTML = `<button type="button" class="crumb-btn" data-crumb="all">全部收藏</button><span class="crumb-sep">›</span>${parent ? `<button type="button" class="crumb-btn" data-crumb-cat="${escapeHtml(parent.id)}">${escapeHtml(parent.name)}</button><span class="crumb-sep">›</span>` : ''}<span>${escapeHtml(cat.name)}</span>`;
               heading.innerHTML = `${escapeHtml(cat.name)}<span class="ws-heading-meta">${cnt} 项</span>`;
               collapseBtn.style.display = 'none';
             } else {
               const subs = getSubCategories(cat.id);
-              const subSet = new Set([cat.id, ...subs.map((s) => s.id)]);
-              const cnt = state.data.bookmarks.filter((b) => subSet.has(b.categoryId)).length;
+              const cnt = derived.totalCounts.get(cat.id) || 0;
               bc.innerHTML = `<button type="button" class="crumb-btn" data-crumb="all">全部收藏</button><span class="crumb-sep">›</span><span>${escapeHtml(cat.name)}</span>`;
               heading.innerHTML = `${escapeHtml(cat.name)}<span class="ws-heading-meta">${cnt} 项${subs.length ? ` · ${subs.length} 个二级目录` : ''}</span>`;
               collapseBtn.style.display = subs.length > 0 ? '' : 'none';
@@ -3409,7 +3415,7 @@
         const selectedClass = idx === state.selectedIndex ? 'keyboard-selected' : '';
         const batchSelected = state.batchMode && state.selectedIds.has(bm.id) ? 'batch-selected' : '';
         const enterClass = animateCards && idx < 24 ? 'enter-reveal' : '';
-        const landedClass = state.justLandedId === bm.id ? 'just-landed' : '';
+        const landedClass = (opts.landedId ?? state.justLandedId) === bm.id ? 'just-landed' : '';
         const staggerStyle = enterClass ? `style="--stagger:${Math.min(idx * 16, 160)}ms"` : '';
         const bgColor = bm.color || colorForString(bm.title + bm.url);
         const host = hostnameOf(bm.url);
@@ -3441,6 +3447,40 @@
       let sentinelObserver = null;
       let renderJobId = 0;
       let renderChunkRaf = null;
+      let previewObserver = null;
+      const pendingPreviews = new Map();
+
+      // Mount a focused section too, so Tab can reach its links without a scroll event.
+      $('sectionsContainer').addEventListener('focusin', (event) => {
+        const section = event.target.closest('[data-section-cat]');
+        if (section) mountPreview(section);
+      });
+
+      function mountPreview(section) {
+        const makeCards = pendingPreviews.get(section);
+        if (!makeCards) return;
+        pendingPreviews.delete(section);
+        previewObserver?.unobserve(section);
+        const grid = section.querySelector('.bookmarks-grid');
+        grid.innerHTML = makeCards();
+        observeFaviconsIn(grid);
+        if (!pendingPreviews.size) previewObserver?.disconnect();
+      }
+
+      function bindPreviews(container, factories) {
+        if (!factories.size) return;
+        previewObserver = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting && entry.target.isConnected) mountPreview(entry.target);
+          }
+        }, { rootMargin: '500px 0px' });
+        for (const section of container.querySelectorAll('[data-section-cat]')) {
+          const makeCards = factories.get(section.dataset.sectionCat);
+          if (!makeCards) continue;
+          pendingPreviews.set(section, makeCards);
+          previewObserver.observe(section);
+        }
+      }
 
       function appendMoreChunk(kind) {
         const container = $('sectionsContainer');
@@ -3481,7 +3521,7 @@
 
         const sec = grid.closest('.cat-section');
         if (sec) sec.style.setProperty('--est-h', `${estimateSectionHeight(grid.children.length, remaining > 0, false)}px`);
-        document.body.classList.toggle('large-dataset', state.filteredBookmarks.length > 72);
+        updateRenderingBudget(container.getElementsByClassName('bm-card').length);
         if (typeof schedulePageScrollMeasure === 'function') schedulePageScrollMeasure(40);
       }
 
@@ -3499,13 +3539,10 @@
       function getBookmarksForSectionKey(secKey) {
         const cat = getCatById(secKey);
         if (!cat) return [];
-        if (state.view === 'all' && !cat.parentId) {
-          const subIds = new Set([cat.id, ...getSubCategories(cat.id).map((s) => s.id)]);
-          return state.data.bookmarks.filter((b) => subSetHas(subIds, b.categoryId));
-        }
-        return state.data.bookmarks.filter((b) => b.categoryId === secKey);
+        ensureDerived();
+        if (state.view === 'all' && !cat.parentId) return derived.bookmarksByPrimary.get(cat.id) || [];
+        return derived.bookmarksByCategory.get(secKey) || [];
       }
-      function subSetHas(set, val) { return set.has(val); }
 
       function expandCategoryInPlace(secKey) {
         state.expandedSections.add(secKey);
@@ -3514,6 +3551,7 @@
         const grid = sec?.querySelector('.bookmarks-grid');
         if (!sec || !grid) return renderSections({ animate: false });
 
+        mountPreview(sec);
         const list = getBookmarksForSectionKey(secKey);
         const alreadyShown = grid.querySelectorAll('.bm-card').length;
         const targetAttr = state.data.settings?.openInNewTab !== false ? 'target="_blank" rel="noopener noreferrer"' : '';
@@ -3531,7 +3569,7 @@
         const moreBar = sec.querySelector('.section-more-bar');
         if (moreBar) moreBar.innerHTML = `<button type="button" class="more-pill-btn" data-collapse-preview="${escapeHtml(secKey)}">收起多余卡片</button>`;
         sec.style.setProperty('--est-h', `${estimateSectionHeight(list.length, true, sec.classList.contains('collapsed'))}px`);
-        document.body.classList.toggle('large-dataset', container.querySelectorAll('.bm-card').length > 72);
+        updateRenderingBudget(container.getElementsByClassName('bm-card').length);
         schedulePageScrollMeasure(40);
       }
 
@@ -3543,6 +3581,7 @@
         if (!sec || !grid) return renderSections({ animate: false });
 
         parkCardFlyout();
+        mountPreview(sec);
         const previewCap = PREVIEW_LIMITS[state.density] || 12;
         const cards = Array.from(grid.querySelectorAll('.bm-card'));
         const removedIds = new Set();
@@ -3567,7 +3606,8 @@
       }
 
       function buildPinnedSectionHtml(targetAttr, animateCards) {
-        const pinned = state.data.bookmarks.filter((b) => b.pinned);
+        ensureDerived();
+        const pinned = derived.pinned;
         if (pinned.length === 0) return { html: '', items: [] };
         const cards = pinned.map((bm, idx) => renderBookmarkCardHtml(bm, idx, null, targetAttr, animateCards, { isPinnedView: true })).join('');
         const html = `
@@ -3651,8 +3691,17 @@
         `;
       }
 
+      function updateRenderingBudget(cardCount) {
+        document.body.classList.toggle('large-dataset', cardCount > 72 || state.data.bookmarks.length >= 500);
+      }
+
       function renderSections(options = {}) {
         const jobId = ++renderJobId;
+        for (const animation of densityAnimations) animation.cancel();
+        densityAnimations.clear();
+        previewObserver?.disconnect();
+        previewObserver = null;
+        pendingPreviews.clear();
         if (renderChunkRaf) { cancelAnimationFrame(renderChunkRaf); renderChunkRaf = null; }
         parkCardFlyout();
         activeSheenCard = null;
@@ -3661,6 +3710,7 @@
         syncClockVisibility();
         const animateCards = Boolean(options.animate);
         const { bookmarks, settings } = state.data;
+        ensureDerived();
         const q = state.query.trim();
         const qLower = q.toLowerCase();
         const hlRegex = compileHighlightRegex(q);
@@ -3669,6 +3719,10 @@
 
         const flatMatches = [];
         const sectionsHtml = [];
+        const previewFactories = new Map();
+        const deferOverview = !q && state.view === 'all' && bookmarks.length >= 500 &&
+          !state.batchMode && typeof IntersectionObserver !== 'undefined';
+        const landedId = state.justLandedId;
         let renderedCardCount = 0;
         let searchTotalHits = 0;
 
@@ -3717,7 +3771,7 @@
           }
         } else if (state.view === 'pinned') {
           // 2. Pinned View
-          const pinned = bookmarks.filter((b) => b.pinned);
+          const pinned = derived.pinned;
           if (pinned.length > 0) {
             const cardsHtml = pinned.map((bm) => {
               const idx = flatMatches.length;
@@ -3733,7 +3787,7 @@
           if (cat) {
             if (cat.parentId || getSubCategories(cat.id).length === 0) {
               // Leaf / Secondary category: chunked progressive scroll
-              const list = bookmarks.filter((b) => b.categoryId === cat.id);
+              const list = derived.bookmarksByCategory.get(cat.id) || [];
               lastSingleList = list;
               const shown = list.slice(0, state.singleCatLimit);
               const remaining = list.length - shown.length;
@@ -3756,7 +3810,7 @@
               `);
             } else {
               // Primary category with subcategories: show direct items (if any) + each subcategory as clean collapsible section
-              const directList = bookmarks.filter((b) => b.categoryId === cat.id);
+              const directList = derived.bookmarksByCategory.get(cat.id) || [];
               const subs = getSubCategories(cat.id);
               const previewCap = PREVIEW_LIMITS[state.density] || 12;
 
@@ -3772,7 +3826,7 @@
               }
 
               for (const sub of subs) {
-                const subList = bookmarks.filter((b) => b.categoryId === sub.id);
+                const subList = derived.bookmarksByCategory.get(sub.id) || [];
                 if (!state.authenticated && subList.length === 0) continue;
                 const isCollapsed = state.collapsedSections.has(sub.id);
                 const limit = state.expandedSections.has(sub.id) ? subList.length : previewCap;
@@ -3805,18 +3859,7 @@
           }
 
           const primaries = getPrimaryCategories();
-          const subToPrimary = new Map();
-          for (const c of state.data.categories) {
-            subToPrimary.set(c.id, c.parentId || c.id);
-          }
-          const byPrimary = new Map();
-          for (const bm of bookmarks) {
-            const pId = subToPrimary.get(bm.categoryId) || primaries[0]?.id;
-            let arr = byPrimary.get(pId);
-            if (!arr) { arr = []; byPrimary.set(pId, arr); }
-            arr.push(bm);
-          }
-
+          const byPrimary = derived.bookmarksByPrimary;
           const previewCap = PREVIEW_LIMITS[state.density] || 12;
           for (const p of primaries) {
             const pBms = byPrimary.get(p.id) || [];
@@ -3826,12 +3869,24 @@
             const shown = pBms.slice(0, limit);
             const remaining = pBms.length - shown.length;
 
-            const cardsHtml = shown.map((bm) => {
-              const idx = flatMatches.length;
-              flatMatches.push(bm);
-              renderedCardCount += 1;
-              return renderBookmarkCardHtml(bm, idx, null, targetAttr, animateCards, { showPath: false });
-            }).join('');
+            const start = flatMatches.length;
+            for (const bm of shown) flatMatches.push(bm);
+            renderedCardCount += shown.length;
+            const pending = deferOverview && shown.length > 0 && limit === previewCap && sectionsHtml.length >= 2;
+            const makeCards = () => {
+              ensureDerived();
+              return shown.map(({ id }, i) => {
+                const bm = derived.bookmarkById.get(id);
+                if (!bm) return '';
+                const cat = derived.categoryById.get(bm.categoryId);
+                const rootId = cat?.parentId || cat?.id || derived.primary[0]?.id;
+                return rootId === p.id ? renderBookmarkCardHtml(bm, start + i, null, targetAttr, false, { landedId }) : '';
+              }).join('');
+            };
+            if (pending) previewFactories.set(p.id, makeCards);
+            const cardsHtml = pending
+              ? '<div class="preview-placeholder" aria-hidden="true"></div>'.repeat(shown.length)
+              : shown.map((bm, i) => renderBookmarkCardHtml(bm, start + i, null, targetAttr, animateCards, { landedId })).join('');
 
             const emptyHint = pBms.length === 0 ? `<div style="grid-column:1/-1;padding:16px;text-align:center;font-size:0.82rem;color:var(--ink-tertiary);">此大类暂无网址，点击右上 + 添加或直接拖入卡片</div>` : '';
             let moreBarHtml = '';
@@ -3847,7 +3902,8 @@
           }
         }
 
-        document.body.classList.toggle('large-dataset', renderedCardCount > 72);
+        state.justLandedId = null;
+        updateRenderingBudget(renderedCardCount);
         state.filteredBookmarks = flatMatches;
         renderContextHeader(q ? searchTotalHits : flatMatches.length);
 
@@ -3867,12 +3923,13 @@
           `;
           const emptyBtn = $('emptyWebSearchBtn');
           if (emptyBtn) emptyBtn.addEventListener('click', () => openWebSearch(q));
-        } else if (sectionsHtml.length <= 5) {
+        } else if (sectionsHtml.length <= 5 || deferOverview) {
           container.innerHTML = sectionsHtml.join('');
           hydrateFavicons(container);
           bindScrollSentinel(container);
+          bindPreviews(container, previewFactories);
         } else {
-          // Interruptible Time-Slicing Render (frame 0 < 8ms even with 1,000 expanded links!)
+          // Append DOM in interruptible batches for views not using placeholders.
           const INITIAL_BATCH = 4;
           const STREAM_BATCH = 3;
           container.innerHTML = sectionsHtml.slice(0, INITIAL_BATCH).join('');
@@ -3901,14 +3958,13 @@
           hintBar.innerHTML = '';
         }
 
-        updateSidebarCountsInPlace();
-        state.justLandedId = null;
         if (typeof schedulePageScrollMeasure === 'function') schedulePageScrollMeasure(20);
       }
 
       function renderAll(options = {}) {
         updateAdminUI();
         renderSidebar();
+        updateSidebarCountsInPlace();
         renderSections(options);
       }
 
@@ -4391,6 +4447,7 @@
               target.desc = desc;
               target.icon = icon;
               target.pinned = draftBmPinned;
+              if (prevCat !== categoryId || prevPin !== target.pinned) invalidateDerived();
               indexSingleBookmark(target, getCategoryPathLabel(categoryId));
 
               if (prevCat === categoryId && !state.query.trim()) {
@@ -4559,7 +4616,7 @@
         schedulePageScrollMeasure(320);
       });
 
-      // Zero-Reflow rAF Card Specular Sheen + Shared Card Admin Flyout
+      // Shared card actions and frame-coalesced specular sheen
       let activeSheenCard = null;
       let activeSheenRect = null;
       let sheenRaf = null;
@@ -4571,7 +4628,8 @@
         const bmId = card.dataset.bmId;
         if (!bmId) return;
         if (cardActionsFlyout.parentElement !== card) card.appendChild(cardActionsFlyout);
-        const bm = state.data.bookmarks.find((b) => b.id === bmId);
+        ensureDerived();
+        const bm = derived.bookmarkById.get(bmId);
         const pinned = Boolean(bm?.pinned);
         flyoutPinBtn.dataset.pinBm = bmId;
         flyoutEditBtn.dataset.editBm = bmId;
@@ -4585,7 +4643,14 @@
       $('sectionsContainer').addEventListener('pointerover', (e) => {
         if (thumbDragState || state.dragPayload) return;
         const card = e.target.closest('.bm-card');
-        if (!card) return;
+        if (!card) {
+          if (activeSheenCard && !cardActionsFlyout.contains(document.activeElement)) {
+            activeSheenCard = null;
+            activeSheenRect = null;
+            parkCardFlyout();
+          }
+          return;
+        }
         if (card !== activeSheenCard) {
           activeSheenCard = card;
           activeSheenRect = card.getBoundingClientRect();
@@ -4601,7 +4666,7 @@
       $('sectionsContainer').addEventListener('pointerleave', () => {
         activeSheenCard = null;
         activeSheenRect = null;
-        parkCardFlyout();
+        if (!cardActionsFlyout.contains(document.activeElement)) parkCardFlyout();
       });
 
       $('sectionsContainer').addEventListener('pointermove', (e) => {
@@ -4672,9 +4737,11 @@
         if (pinBmBtn) {
           e.preventDefault();
           e.stopPropagation();
-          const bm = state.data.bookmarks.find((b) => b.id === pinBmBtn.dataset.pinBm);
+          ensureDerived();
+          const bm = derived.bookmarkById.get(pinBmBtn.dataset.pinBm);
           if (!bm) return;
           bm.pinned = !bm.pinned;
+          invalidateDerived();
           const pinHtml = '<span class="pin-dot" title="已置顶"><svg width="11" height="11" fill="currentColor"><use href="#ic-star"></use></svg></span>';
           $('sectionsContainer').querySelectorAll(`.bm-card[data-bm-id="${CSS.escape(bm.id)}"]`).forEach((card) => {
             if (card.closest('.pinned-section')) return;
@@ -4698,7 +4765,8 @@
         if (editBmBtn) {
           e.preventDefault();
           e.stopPropagation();
-          const bm = state.data.bookmarks.find((b) => b.id === editBmBtn.dataset.editBm);
+          ensureDerived();
+          const bm = derived.bookmarkById.get(editBmBtn.dataset.editBm);
           if (bm) openBookmarkModal(bm);
           return;
         }
@@ -4707,10 +4775,12 @@
         if (delBmBtn) {
           e.preventDefault();
           e.stopPropagation();
-          const bm = state.data.bookmarks.find((b) => b.id === delBmBtn.dataset.delBm);
+          ensureDerived();
+          const bm = derived.bookmarkById.get(delBmBtn.dataset.delBm);
           if (!bm || !window.confirm(`确定删除「${bm.title}」吗？`)) return;
           parkCardFlyout();
           state.data.bookmarks = state.data.bookmarks.filter((b) => b.id !== bm.id);
+          invalidateDerived();
           state.searchIndex.delete(bm.id);
           state.filteredBookmarks = state.filteredBookmarks.filter((b) => b.id !== bm.id);
           $('sectionsContainer').querySelectorAll(`.bm-card[data-bm-id="${CSS.escape(bm.id)}"]`).forEach((c) => c.remove());
@@ -4951,7 +5021,11 @@
       function setBatchMode(enabled) {
         state.batchMode = Boolean(enabled);
         state.selectedIds.clear();
-        if (state.batchMode) parkCardFlyout();
+        if (state.batchMode) {
+          parkCardFlyout();
+          // “全选当前” includes every preview, not just the ones already in view.
+          for (const section of pendingPreviews.keys()) mountPreview(section);
+        }
         $('sectionsContainer').querySelectorAll('.bm-card.batch-selected').forEach((c) => c.classList.remove('batch-selected'));
         updateAdminUI();
         syncDraggableInPlace();
