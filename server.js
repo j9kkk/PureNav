@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 const net = require('node:net');
+const { version: APP_VERSION } = require('./package.json');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -778,7 +779,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && (pathname === '/health' || pathname === '/api/health')) {
-      return sendJson(res, 200, { ok: true, status: 'ok', version: '2.0.0', uptime: Math.floor(process.uptime()), time: new Date().toISOString() });
+      return sendJson(res, 200, { ok: true, status: 'ok', version: APP_VERSION, uptime: Math.floor(process.uptime()), time: new Date().toISOString() });
     }
 
     if ((req.method === 'GET' || req.method === 'HEAD') && pathname.startsWith('/uploads/')) {
