@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>澄窗导航</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='12' y1='8' x2='108' y2='112' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%2338B6FF'/%3E%3Cstop offset='52%25' stop-color='%230B7BFF'/%3E%3Cstop offset='100%25' stop-color='%232252E6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='112' height='112' rx='28' fill='url(%23g)'/%3E%3Crect x='21' y='21' width='78' height='78' rx='19' fill='%23FFFFFF' fill-opacity='0.22' stroke='%23FFFFFF' stroke-opacity='0.58' stroke-width='2'/%3E%3Cpath d='M60 28 C62 49 71 58 92 60 C71 62 62 71 60 92 C58 71 49 62 28 60 C49 58 58 49 60 28 Z' fill='%23FFFFFF'/%3E%3Ccircle cx='60' cy='60' r='4.2' fill='%230B7BFF'/%3E%3Cpath d='M84 30 C84.5 34.2 86.2 35.9 90.4 36.4 C86.2 36.9 84.5 38.6 84 42.8 C83.5 38.6 81.8 36.9 77.6 36.4 C81.8 35.9 83.5 34.2 84 30 Z' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = window.localStorage.getItem('lume_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+      try {
+        if (window.location.protocol !== 'file:' && window.location.origin !== 'null') {
+          window.__pnEarlyBootstrap = fetch('/api/bootstrap', { credentials: 'same-origin' })
+            .then(function (r) {
+              if (!r.ok) return { ok: false };
+              return r.json().then(function (d) { return { ok: true, data: d }; });
+            })
+            .catch(function () { return { ok: false }; });
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
@@ -246,7 +264,8 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='%23000'%3E%3Crect x='4' y='7' width='1' height='1' opacity='.5'/%3E%3Crect x='19' y='13' width='1' height='1' opacity='.4'/%3E%3Crect x='37' y='5' width='1' height='1' opacity='.6'/%3E%3Crect x='52' y='21' width='1' height='1' opacity='.4'/%3E%3Crect x='11' y='31' width='1' height='1' opacity='.5'/%3E%3Crect x='29' y='27' width='1' height='1' opacity='.35'/%3E%3Crect x='45' y='39' width='1' height='1' opacity='.5'/%3E%3Crect x='59' y='49' width='1' height='1' opacity='.4'/%3E%3Crect x='15' y='55' width='1' height='1' opacity='.45'/%3E%3Crect x='33' y='51' width='1' height='1' opacity='.35'/%3E%3Crect x='7' y='44' width='1' height='1' opacity='.4'/%3E%3Crect x='48' y='11' width='1' height='1' opacity='.45'/%3E%3C/g%3E%3C/svg%3E");
     }
 
-    body.scrollbar-dragging .orb { animation-play-state: paused; }
+    body.scrollbar-dragging .orb,
+    html.page-hidden .orb { animation-play-state: paused; }
     body.scrollbar-dragging .sections-container { pointer-events: none; }
 
     /* Shared Glass Surface */
@@ -263,7 +282,6 @@
       display: flex;
       min-height: 100vh;
       padding-left: calc(var(--sidebar-w) + 28px);
-      transition: padding-left 0.32s var(--ease-ios);
     }
     body.sidebar-collapsed .app-layout { padding-left: 0; }
 
@@ -1097,8 +1115,8 @@
     }
     /* Reserve card-sized grid cells until the section approaches the viewport. */
     .preview-placeholder { height: 66px; pointer-events: none; }
-    body[data-density="compact"] .preview-placeholder { height: 55px; }
-    body[data-density="list"] .preview-placeholder { height: 46px; }
+    .sections-container[data-density="compact"] .preview-placeholder { height: 55px; }
+    .sections-container[data-density="list"] .preview-placeholder { height: 46px; }
     .bookmarks-grid.drop-zone-active {
       background: var(--accent-soft);
       outline: 2px dashed rgba(0, 122, 255, 0.45);
@@ -1120,7 +1138,7 @@
       box-shadow: var(--glass-specular), var(--glass-shadow);
       overflow: hidden;
       min-width: 0;
-      contain: layout style;
+      contain: layout style paint;
       transition: background 0.2s ease, transform 0.24s var(--ease-spring), box-shadow 0.22s ease, border-color 0.2s ease;
     }
 
@@ -1132,7 +1150,8 @@
     }
     /* Large collections should spend frames on content, not animated wallpaper. */
     body.large-dataset .orb {
-      animation-play-state: paused;
+      animation: none;
+      will-change: auto;
     }
     html[data-theme="dark"] body.large-dataset .bm-card {
       box-shadow: var(--glass-specular), 0 2px 10px rgba(0, 0, 0, 0.24);
@@ -1160,26 +1179,26 @@
     .bm-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2.5px var(--accent), var(--glass-shadow-hover); }
     body.is-admin .bm-card { cursor: grab; }
 
-    /* Density Modes */
-    body[data-density="compact"] .bookmarks-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 9px; }
-    body[data-density="compact"] .bm-card { --card-radius: 14px; padding: 9px 10px; border-radius: var(--card-radius); }
-    body[data-density="compact"] .bm-link-overlay { gap: 9px; }
-    body[data-density="compact"] .bm-icon-box { width: 30px; height: 30px; border-radius: 8px; }
-    body[data-density="compact"] .bm-icon-img { width: 18px; height: 18px; }
-    body[data-density="compact"] .bm-icon-fallback { font-size: 0.8rem; }
-    body[data-density="compact"] .bm-title { font-size: 0.84rem; }
-    body[data-density="compact"] .bm-desc { font-size: 0.72rem; }
+    /* Density Modes (scoped to .sections-container so density swaps skip sidebar/topbar/modal style recalc) */
+    .sections-container[data-density="compact"] .bookmarks-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 9px; }
+    .sections-container[data-density="compact"] .bm-card { --card-radius: 14px; padding: 9px 10px; border-radius: var(--card-radius); }
+    .sections-container[data-density="compact"] .bm-link-overlay { gap: 9px; }
+    .sections-container[data-density="compact"] .bm-icon-box { width: 30px; height: 30px; border-radius: 8px; }
+    .sections-container[data-density="compact"] .bm-icon-img { width: 18px; height: 18px; }
+    .sections-container[data-density="compact"] .bm-icon-fallback { font-size: 0.8rem; }
+    .sections-container[data-density="compact"] .bm-title { font-size: 0.84rem; }
+    .sections-container[data-density="compact"] .bm-desc { font-size: 0.72rem; }
 
-    body[data-density="list"] .bookmarks-grid { grid-template-columns: 1fr; gap: 6px; }
-    body[data-density="list"] .bm-card { --card-radius: 13px; padding: 8px 14px; border-radius: var(--card-radius); }
-    body[data-density="list"] .bm-card:hover { transform: translateY(-1px); }
-    body[data-density="list"] .bm-card:active { transform: translateY(0) scale(0.997); }
-    body[data-density="list"] .bm-icon-box { width: 28px; height: 28px; border-radius: 8px; }
-    body[data-density="list"] .bm-icon-img { width: 17px; height: 17px; }
-    body[data-density="list"] .bm-icon-fallback { font-size: 0.76rem; }
-    body[data-density="list"] .bm-info { display: flex; align-items: center; gap: 14px; }
-    body[data-density="list"] .bm-title { flex: 0 0 200px; font-size: 0.88rem; }
-    body[data-density="list"] .bm-desc { flex: 1; margin-top: 0; font-size: 0.79rem; }
+    .sections-container[data-density="list"] .bookmarks-grid { grid-template-columns: 1fr; gap: 6px; }
+    .sections-container[data-density="list"] .bm-card { --card-radius: 13px; padding: 8px 14px; border-radius: var(--card-radius); }
+    .sections-container[data-density="list"] .bm-card:hover { transform: translateY(-1px); }
+    .sections-container[data-density="list"] .bm-card:active { transform: translateY(0) scale(0.997); }
+    .sections-container[data-density="list"] .bm-icon-box { width: 28px; height: 28px; border-radius: 8px; }
+    .sections-container[data-density="list"] .bm-icon-img { width: 17px; height: 17px; }
+    .sections-container[data-density="list"] .bm-icon-fallback { font-size: 0.76rem; }
+    .sections-container[data-density="list"] .bm-info { display: flex; align-items: center; gap: 14px; }
+    .sections-container[data-density="list"] .bm-title { flex: 0 0 200px; font-size: 0.88rem; }
+    .sections-container[data-density="list"] .bm-desc { flex: 1; margin-top: 0; font-size: 0.79rem; }
 
     .bm-host-pill {
       display: none;
@@ -1194,7 +1213,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    body[data-density="list"] .bm-host-pill { display: inline-block; }
+    .sections-container[data-density="list"] .bm-host-pill { display: inline-block; }
 
     .bm-path-badge {
       display: inline-block;
@@ -1300,13 +1319,13 @@
       z-index: 6;
     }
     body.is-admin:not(.batch-mode) .bm-card > .card-actions-flyout { display: flex; }
-    body.is-admin:not(.batch-mode) .bm-card:has(> .card-actions-flyout) .bm-title {
+    body.is-admin:not(.batch-mode) .bm-card.has-flyout .bm-title {
       padding-inline-end: 72px;
     }
-    body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) {
+    body.is-admin:not(.batch-mode) .sections-container[data-density="list"] .bm-card.has-flyout {
       padding-inline-end: 88px;
     }
-    body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) .bm-title {
+    body.is-admin:not(.batch-mode) .sections-container[data-density="list"] .bm-card.has-flyout .bm-title {
       padding-inline-end: 0;
     }
     .card-action-btn {
@@ -1323,8 +1342,8 @@
     .card-action-btn.danger:hover, .card-action-btn.danger:focus-visible { background: var(--danger-soft); color: var(--danger); }
     @media (pointer: coarse) {
       .card-action-btn { width: 24px; height: 22px; }
-      body.is-admin:not(.batch-mode) .bm-card:has(> .card-actions-flyout) .bm-title { padding-inline-end: 78px; }
-      body.is-admin:not(.batch-mode)[data-density="list"] .bm-card:has(> .card-actions-flyout) { padding-inline-end: 94px; }
+      body.is-admin:not(.batch-mode) .bm-card.has-flyout .bm-title { padding-inline-end: 78px; }
+      body.is-admin:not(.batch-mode) .sections-container[data-density="list"] .bm-card.has-flyout { padding-inline-end: 94px; }
     }
 
     /* Floating Batch Action Bar */
@@ -1629,9 +1648,9 @@
       .bm-icon-box { width: 34px; height: 34px; border-radius: 9px; }
       .bm-icon-img { width: 19px; height: 19px; }
       .preview-placeholder { height: 60px; }
-      body[data-density="list"] .bm-title { flex: 0 1 44%; }
-      body[data-density="list"] .bm-info { gap: 8px; }
-      body[data-density="list"] .bm-host-pill { max-width: 30%; }
+      .sections-container[data-density="list"] .bm-title { flex: 0 1 44%; }
+      .sections-container[data-density="list"] .bm-info { gap: 8px; }
+      .sections-container[data-density="list"] .bm-host-pill { max-width: 30%; }
       .density-switch { display: none; }
       .swatch-grid { grid-template-columns: repeat(3, 1fr); }
       .back-top-btn { right: 14px; bottom: 18px; }
@@ -2242,10 +2261,15 @@
             let letter = pyCharCache.get(ch);
             if (letter === undefined) {
               letter = '';
-              for (let i = PY_BOUNDARIES.length - 1; i >= 0; i--) {
-                if (pyCollator.compare(ch, PY_BOUNDARIES[i][1]) >= 0) {
-                  letter = PY_BOUNDARIES[i][0];
-                  break;
+              let lo = 0;
+              let hi = PY_BOUNDARIES.length - 1;
+              while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (pyCollator.compare(ch, PY_BOUNDARIES[mid][1]) >= 0) {
+                  letter = PY_BOUNDARIES[mid][0];
+                  lo = mid + 1;
+                } else {
+                  hi = mid - 1;
                 }
               }
               pyCharCache.set(ch, letter);
@@ -2292,6 +2316,7 @@
       // Derived indexes are shared by rendering, navigation and search. Rebuilding
       // them once per data mutation avoids repeated O(categories × bookmarks) scans.
       const derived = {
+        revision: 0,
         categoriesRef: null,
         bookmarksRef: null,
         categoryById: new Map(),
@@ -2300,6 +2325,9 @@
         directCounts: new Map(),
         totalCounts: new Map(),
         pathById: new Map(),
+        catNameLowerById: new Map(),
+        catNamePyById: new Map(),
+        catPathPyById: new Map(),
         bookmarkById: new Map(),
         bookmarksByCategory: new Map(),
         bookmarksByPrimary: new Map(),
@@ -2309,6 +2337,7 @@
       function invalidateDerived() {
         derived.categoriesRef = null;
         derived.bookmarksRef = null;
+        derived.revision += 1;
       }
 
       function ensureDerived() {
@@ -2316,6 +2345,7 @@
         const bookmarks = state.data.bookmarks;
         if (derived.categoriesRef === categories && derived.bookmarksRef === bookmarks) return;
 
+        derived.revision += 1;
         derived.categoriesRef = categories;
         derived.bookmarksRef = bookmarks;
         derived.categoryById = new Map(categories.map((c) => [c.id, c]));
@@ -2329,9 +2359,13 @@
         }
 
         derived.pathById = new Map();
+        derived.catNameLowerById = new Map();
+        derived.catNamePyById = new Map();
+        derived.catPathPyById = new Map();
         for (const c of categories) {
           const parent = c.parentId ? derived.categoryById.get(c.parentId) : null;
           derived.pathById.set(c.id, parent ? `${parent.name} › ${c.name}` : c.name);
+          derived.catNameLowerById.set(c.id, (c.name || '').toLowerCase());
         }
 
         derived.directCounts = new Map();
@@ -2361,6 +2395,26 @@
             derived.totalCounts.set(c.parentId, (derived.totalCounts.get(c.parentId) || 0) + (derived.directCounts.get(c.id) || 0));
           }
         }
+      }
+
+      function getCategoryNamePy(catId, name) {
+        ensureDerived();
+        let py = derived.catNamePyById.get(catId);
+        if (py === undefined) {
+          py = getPinyinInitials(name || '');
+          derived.catNamePyById.set(catId, py);
+        }
+        return py;
+      }
+
+      function getCategoryPathPy(catId, pathLabel) {
+        ensureDerived();
+        let py = derived.catPathPyById.get(catId);
+        if (py === undefined) {
+          py = getPinyinInitials(pathLabel || derived.pathById.get(catId) || '');
+          derived.catPathPyById.set(catId, py);
+        }
+        return py;
       }
 
       // ---------------- Two-Level Hierarchy Helpers ----------------
@@ -2431,8 +2485,45 @@
         return safe.replace(regex, '<mark class="hl">$1</mark>');
       }
 
+      const urlMetaCache = new Map();
+      const EXAMPLE_HOST_RE = /(^|\.)example\.(com|io|dev|app|cn|org|ai|net)$/i;
+
+      function getUrlMeta(url) {
+        const key = url || '';
+        let meta = urlMetaCache.get(key);
+        if (meta) return meta;
+        if (urlMetaCache.size > 12000) urlMetaCache.clear();
+        try {
+          const u = new URL(key);
+          const hostname = u.hostname;
+          meta = {
+            host: hostname.replace(/^www\./, ''),
+            hostname,
+            origin: u.origin,
+            isExample: EXAMPLE_HOST_RE.test(hostname),
+          };
+        } catch {
+          meta = { host: key, hostname: '', origin: '', isExample: true };
+        }
+        urlMetaCache.set(key, meta);
+        return meta;
+      }
+
       function hostnameOf(url) {
-        try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+        return getUrlMeta(url).host;
+      }
+
+      function isDirectIconUrl(raw) {
+        if (typeof raw !== 'string') return false;
+        const trimmed = raw.trim();
+        return /^https?:\/\//i.test(trimmed) || (trimmed.startsWith('/uploads/') && !trimmed.includes('..'));
+      }
+
+      function normalizeIconInput(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('/uploads/') && !trimmed.includes('..')) return trimmed;
+        return normalizeUrl(trimmed);
       }
 
       function colorForString(str) {
@@ -2496,29 +2587,126 @@
         return { duplicate: exact || domainMatch, duplicateKind: exact ? 'exact' : (domainMatch ? 'domain' : null) };
       }
 
-      // ---------------- Search Index (2-Level Path + Memoized Pinyin) ----------------
-      function indexSingleBookmark(bm, pathLabel) {
-        const titleL = (bm.title || '').toLowerCase();
-        const descL = (bm.desc || '').toLowerCase();
-        const hostL = hostnameOf(bm.url).toLowerCase();
-        const urlL = (bm.url || '').toLowerCase();
-        const catL = (pathLabel || '').toLowerCase();
-        const pyTitle = getPinyinInitials(bm.title || '');
-        const pyAll = getPinyinInitials(`${bm.title || ''} ${bm.desc || ''} ${catL}`);
-        state.searchIndex.set(bm.id, { titleL, descL, hostL, urlL, catL, pyTitle, pyAll });
+      // ---------------- Search Index (Lazy Idle Chunked + Flat Array + Prefix Incremental Filter) ----------------
+      let searchEntries = [];
+      let searchIndexCursor = 0;
+      let searchIndexIdleHandle = null;
+      let searchIndexRev = 0;
+      const lastSearchCache = { rev: -1, qLower: '', scored: [] };
+
+      function invalidateSearchCache() {
+        searchIndexRev += 1;
+        lastSearchCache.rev = -1;
+        lastSearchCache.qLower = '';
+        lastSearchCache.scored = [];
       }
 
-      function rebuildSearchIndex() {
-        ensureDerived();
-        state.searchIndex.clear();
-        for (const bm of state.data.bookmarks) {
-          indexSingleBookmark(bm, derived.pathById.get(bm.categoryId) || '');
+      function cancelScheduledSearchIndex() {
+        if (searchIndexIdleHandle !== null) {
+          if (typeof cancelIdleCallback === 'function') cancelIdleCallback(searchIndexIdleHandle);
+          else clearTimeout(searchIndexIdleHandle);
+          searchIndexIdleHandle = null;
         }
       }
 
-      function scoreBookmark(bm, qLower) {
-        const entry = state.searchIndex.get(bm.id);
-        if (!entry) return 0;
+      function createSearchEntry(bm, pathLabel) {
+        const title = bm.title || '';
+        const desc = bm.desc || '';
+        const titleL = title.toLowerCase();
+        const descL = desc.toLowerCase();
+        const hostL = hostnameOf(bm.url).toLowerCase();
+        const urlL = (bm.url || '').toLowerCase();
+        const catL = (pathLabel || '').toLowerCase();
+        const pyTitle = getPinyinInitials(title);
+        const pyDesc = desc ? getPinyinInitials(desc) : '';
+        const pyCat = getCategoryPathPy(bm.categoryId, pathLabel);
+        const pyAll = `${pyTitle} ${pyDesc} ${pyCat}`;
+        return { id: bm.id, titleL, descL, hostL, urlL, catL, pyTitle, pyAll };
+      }
+
+      function indexSingleBookmark(bm, pathLabel) {
+        const entry = createSearchEntry(bm, pathLabel);
+        const existing = state.searchIndex.get(bm.id);
+        if (existing) {
+          Object.assign(existing, entry);
+        } else {
+          state.searchIndex.set(bm.id, entry);
+          searchEntries.push(entry);
+        }
+        invalidateSearchCache();
+      }
+
+      function removeBookmarkFromSearchIndex(bmId) {
+        if (state.searchIndex.delete(bmId)) {
+          const idx = searchEntries.findIndex((e) => e.id === bmId);
+          if (idx >= 0) {
+            const last = searchEntries.pop();
+            if (idx < searchEntries.length) searchEntries[idx] = last;
+          }
+        }
+        if (searchIndexCursor < state.data.bookmarks.length) {
+          searchIndexCursor = 0;
+          scheduleSearchIndexIdleStep();
+        }
+        invalidateSearchCache();
+      }
+
+      function indexBookmarksChunk(maxMs) {
+        ensureDerived();
+        const bookmarks = state.data.bookmarks;
+        const len = bookmarks.length;
+        const start = performance.now();
+        while (searchIndexCursor < len) {
+          const batchEnd = Math.min(len, searchIndexCursor + 48);
+          for (; searchIndexCursor < batchEnd; searchIndexCursor++) {
+            const bm = bookmarks[searchIndexCursor];
+            if (state.searchIndex.has(bm.id)) continue;
+            const entry = createSearchEntry(bm, derived.pathById.get(bm.categoryId) || '');
+            state.searchIndex.set(bm.id, entry);
+            searchEntries.push(entry);
+          }
+          if (maxMs > 0 && performance.now() - start >= maxMs) break;
+        }
+        return searchIndexCursor >= len;
+      }
+
+      function scheduleSearchIndexIdleStep() {
+        cancelScheduledSearchIndex();
+        if (searchIndexCursor >= state.data.bookmarks.length) return;
+        const run = (deadline) => {
+          searchIndexIdleHandle = null;
+          const budget = deadline && typeof deadline.timeRemaining === 'function'
+            ? Math.max(4, Math.min(10, deadline.timeRemaining() - 1))
+            : 6;
+          if (!indexBookmarksChunk(budget)) scheduleSearchIndexIdleStep();
+        };
+        searchIndexIdleHandle = typeof requestIdleCallback === 'function'
+          ? requestIdleCallback(run, { timeout: 1200 })
+          : setTimeout(() => run(null), 32);
+      }
+
+      function rebuildSearchIndex(opts = {}) {
+        cancelScheduledSearchIndex();
+        ensureDerived();
+        state.searchIndex.clear();
+        searchEntries = [];
+        searchIndexCursor = 0;
+        invalidateSearchCache();
+        if (opts.lazy && state.data.bookmarks.length > 150) {
+          scheduleSearchIndexIdleStep();
+          return;
+        }
+        indexBookmarksChunk(0);
+      }
+
+      function ensureSearchIndexReady() {
+        if (searchIndexCursor < state.data.bookmarks.length) {
+          cancelScheduledSearchIndex();
+          indexBookmarksChunk(0);
+        }
+      }
+
+      function scoreSearchEntry(entry, bm, qLower) {
         let score = 0;
         if (entry.titleL.startsWith(qLower)) score += 120;
         else if (entry.titleL.includes(qLower)) score += 80;
@@ -2532,9 +2720,46 @@
         return score;
       }
 
-      // ---------------- Persistent Favicon Cache & Fast Lazy Hydration ----------------
+      function searchBookmarks(qLower) {
+        ensureSearchIndexReady();
+        ensureDerived();
+        const bmById = derived.bookmarkById;
+        const canNarrow = lastSearchCache.rev === searchIndexRev &&
+          lastSearchCache.qLower.length > 0 &&
+          qLower.startsWith(lastSearchCache.qLower);
+        const scored = [];
+        if (canNarrow) {
+          const prev = lastSearchCache.scored;
+          for (let i = 0; i < prev.length; i++) {
+            const entry = prev[i].entry;
+            const bm = bmById.get(entry.id);
+            if (!bm) continue;
+            const s = scoreSearchEntry(entry, bm, qLower);
+            if (s > 0) scored.push({ bm, entry, score: s });
+          }
+        } else {
+          for (let i = 0; i < searchEntries.length; i++) {
+            const entry = searchEntries[i];
+            const bm = bmById.get(entry.id);
+            if (!bm) continue;
+            const s = scoreSearchEntry(entry, bm, qLower);
+            if (s > 0) scored.push({ bm, entry, score: s });
+          }
+        }
+        scored.sort((a, b) => b.score - a.score);
+        lastSearchCache.rev = searchIndexRev;
+        lastSearchCache.qLower = qLower;
+        lastSearchCache.scored = scored;
+        return scored;
+      }
+
+      // ---------------- Persistent Favicon Cache, In-Flight Dedup & Concurrency Queue ----------------
       const FAVICON_STORE_KEY = 'lume_favicon_cache_v1';
+      const MAX_FAVICON_CONCURRENCY = 8;
       const faviconCache = new Map();
+      const faviconInFlight = new Map();
+      const faviconQueue = [];
+      let activeFaviconLoads = 0;
       let faviconSaveTimer = null;
 
       // Hydrate persisted verified favicon URLs immediately on startup (0ms real icon on reload!)
@@ -2545,7 +2770,7 @@
           const obj = JSON.parse(raw);
           if (obj && typeof obj === 'object') {
             for (const [k, v] of Object.entries(obj)) {
-              if (typeof v === 'string' && /^https?:\/\//i.test(v)) faviconCache.set(k, v);
+              if (isDirectIconUrl(v)) faviconCache.set(k, v);
             }
           }
         } catch {}
@@ -2557,7 +2782,7 @@
           const obj = {};
           let count = 0;
           for (const [k, v] of faviconCache.entries()) {
-            if (v && v !== 'none' && /^https?:\/\//i.test(v)) {
+            if (v && v !== 'none' && isDirectIconUrl(v)) {
               obj[k] = v;
               if (++count >= 1500) break;
             }
@@ -2567,64 +2792,85 @@
       }
 
       function faviconCacheKey(bm) {
-        if (bm.icon && /^https?:\/\//i.test(bm.icon)) return bm.icon;
-        try { return new URL(bm.url).origin; } catch { return bm.url || bm.id; }
+        if (isDirectIconUrl(bm.icon)) return bm.icon.trim();
+        const meta = getUrlMeta(bm.url);
+        return meta.origin || bm.url || bm.id;
       }
 
       function resolveFaviconCandidates(bm) {
         const list = [];
-        if (bm.icon && /^https?:\/\//i.test(bm.icon)) list.push(bm.icon);
-        try {
-          const u = new URL(bm.url);
-          if (/(^|\.)example\.(com|io|dev|app|cn|org|ai|net)$/i.test(u.hostname)) return list;
-          // Direct site favicon first (fast globally & in mainland China), then fast mirrors
-          list.push(`${u.origin}/favicon.ico`);
-          list.push(`https://favicon.im/${encodeURIComponent(u.hostname)}?larger=true`);
-          list.push(`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`);
-        } catch {}
+        if (isDirectIconUrl(bm.icon)) list.push(bm.icon.trim());
+        const meta = getUrlMeta(bm.url);
+        if (!meta.origin || meta.isExample) return list;
+        // Direct site favicon first (fast globally & in mainland China), then fast mirrors
+        list.push(`${meta.origin}/favicon.ico`);
+        list.push(`https://favicon.im/${encodeURIComponent(meta.hostname)}?larger=true`);
+        list.push(`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(meta.origin)}`);
         return list;
       }
 
-      let faviconObserver = null;
-      function loadBoxFavicon(box) {
-        if (!box || box.dataset.hydrated === '1') return;
-        box.dataset.hydrated = '1';
-        const cacheKey = box.dataset.cacheKey || '';
+      function applyFaviconResultToBox(box, src, instant = false) {
+        if (!box || !box.isConnected) return;
         const img = box.querySelector('.bm-icon-img');
-        if (!img) {
-          box.classList.remove('is-loading');
+        box.classList.remove('is-loading');
+        if (src && src !== 'none' && img) {
+          if (instant) box.classList.add('instant');
+          box.classList.remove('is-fallback');
+          box.classList.add('has-img');
+          img.src = src;
+          img.classList.add('loaded');
+        } else {
+          box.classList.remove('has-img');
           box.classList.add('is-fallback');
-          return;
         }
-        if (cacheKey && faviconCache.has(cacheKey)) {
-          const cached = faviconCache.get(cacheKey);
-          box.classList.remove('is-loading');
-          if (cached && cached !== 'none') {
-            box.classList.add('instant', 'has-img');
-            img.src = cached;
-            img.classList.add('loaded');
-          } else {
-            box.classList.add('is-fallback');
+      }
+
+      function pumpFaviconQueue() {
+        while (activeFaviconLoads < MAX_FAVICON_CONCURRENCY && faviconQueue.length > 0) {
+          const cacheKey = faviconQueue.shift();
+          const job = faviconInFlight.get(cacheKey);
+          if (!job) continue;
+          // Skip stale jobs whose boxes were detached by a view switch
+          let hasConnected = false;
+          for (const b of job.boxes) {
+            if (b.isConnected) { hasConnected = true; break; }
           }
-          return;
+          if (!hasConnected) {
+            faviconInFlight.delete(cacheKey);
+            continue;
+          }
+          activeFaviconLoads += 1;
+          runFaviconProbe(cacheKey, job);
         }
-        let candidates = [];
-        try { candidates = JSON.parse(box.dataset.candidates || '[]'); } catch {}
-        if (candidates.length === 0) {
-          box.classList.remove('is-loading');
-          box.classList.add('is-fallback');
-          return;
-        }
+      }
+
+      function runFaviconProbe(cacheKey, job) {
+        const candidates = job.candidates;
+        const probeImg = new Image();
+        probeImg.decoding = 'async';
+        probeImg.referrerPolicy = 'no-referrer';
         let idx = 0;
         let attemptTimer = null;
+
+        const finish = (resolvedSrc) => {
+          clearTimeout(attemptTimer);
+          probeImg.onload = null;
+          probeImg.onerror = null;
+          faviconInFlight.delete(cacheKey);
+          activeFaviconLoads = Math.max(0, activeFaviconLoads - 1);
+          if (resolvedSrc) {
+            faviconCache.set(cacheKey, resolvedSrc);
+            scheduleFaviconCacheSave();
+          } else {
+            faviconCache.set(cacheKey, 'none');
+          }
+          for (const b of job.boxes) applyFaviconResultToBox(b, resolvedSrc || 'none', false);
+          pumpFaviconQueue();
+        };
+
         const tryNext = () => {
           clearTimeout(attemptTimer);
-          if (idx >= candidates.length) {
-            if (cacheKey) faviconCache.set(cacheKey, 'none');
-            box.classList.remove('is-loading');
-            box.classList.add('is-fallback');
-            return;
-          }
+          if (idx >= candidates.length) return finish('');
           const src = candidates[idx++];
           let settled = false;
           const fail = () => {
@@ -2633,27 +2879,51 @@
             clearTimeout(attemptTimer);
             tryNext();
           };
-          img.onload = () => {
+          probeImg.onload = () => {
             if (settled) return;
             settled = true;
             clearTimeout(attemptTimer);
-            if (img.naturalWidth > 1 && img.naturalHeight > 1) {
-              if (cacheKey) {
-                faviconCache.set(cacheKey, src);
-                scheduleFaviconCacheSave();
-              }
-              box.classList.remove('is-loading', 'is-fallback');
-              box.classList.add('has-img');
-              img.classList.add('loaded');
-            } else {
-              tryNext();
-            }
+            if (probeImg.naturalWidth > 1 && probeImg.naturalHeight > 1) finish(src);
+            else tryNext();
           };
-          img.onerror = fail;
+          probeImg.onerror = fail;
           attemptTimer = setTimeout(fail, 2500);
-          img.src = src;
+          probeImg.src = src;
         };
+
         tryNext();
+      }
+
+      let faviconObserver = null;
+      function loadBoxFavicon(box) {
+        if (!box || box.dataset.hydrated === '1') return;
+        box.dataset.hydrated = '1';
+        const bmId = box.closest('.bm-card')?.dataset.bmId;
+        ensureDerived();
+        const bm = bmId ? derived.bookmarkById.get(bmId) : null;
+        if (!bm) {
+          applyFaviconResultToBox(box, 'none', true);
+          return;
+        }
+        const cacheKey = faviconCacheKey(bm);
+        if (cacheKey && faviconCache.has(cacheKey)) {
+          applyFaviconResultToBox(box, faviconCache.get(cacheKey), true);
+          return;
+        }
+        const existingJob = cacheKey ? faviconInFlight.get(cacheKey) : null;
+        if (existingJob) {
+          existingJob.boxes.add(box);
+          return;
+        }
+        const candidates = resolveFaviconCandidates(bm);
+        if (candidates.length === 0) {
+          if (cacheKey) faviconCache.set(cacheKey, 'none');
+          applyFaviconResultToBox(box, 'none', true);
+          return;
+        }
+        faviconInFlight.set(cacheKey, { candidates, boxes: new Set([box]) });
+        faviconQueue.push(cacheKey);
+        pumpFaviconQueue();
       }
 
       function ensureFaviconObserver() {
@@ -2671,7 +2941,7 @@
 
       function observeFaviconsIn(root) {
         if (!root) return;
-        const boxes = root.querySelectorAll('.bm-icon-box[data-candidates]:not([data-hydrated="1"])');
+        const boxes = root.querySelectorAll('.bm-icon-box[data-fav-pending="1"]:not([data-hydrated="1"])');
         if (boxes.length === 0) return;
         const obs = ensureFaviconObserver();
         if (!obs) { boxes.forEach(loadBoxFavicon); return; }
@@ -2680,6 +2950,17 @@
 
       function hydrateFavicons(root) {
         if (faviconObserver) faviconObserver.disconnect();
+        // Prune detached boxes from queued favicon jobs on view switch
+        if (faviconQueue.length > 0) {
+          for (let i = faviconQueue.length - 1; i >= 0; i--) {
+            const key = faviconQueue[i];
+            const job = faviconInFlight.get(key);
+            if (!job || ![...job.boxes].some((b) => b.isConnected)) {
+              faviconInFlight.delete(key);
+              faviconQueue.splice(i, 1);
+            }
+          }
+        }
         observeFaviconsIn(root);
       }
 
@@ -2712,6 +2993,7 @@
 
       async function persistState(toastMsg, opts = {}) {
         invalidateDerived();
+        invalidateSearchCache();
         if (state.serverMode) {
           const res = await apiFetch('/api/state', {
             method: 'PUT',
@@ -2721,7 +3003,7 @@
         } else {
           schedulePreviewSave();
         }
-        if (!opts.skipIndex) rebuildSearchIndex();
+        if (!opts.skipIndex) rebuildSearchIndex({ lazy: true });
         if (!opts.skipSettings) applySettingsToDom();
         if (!opts.skipRender) renderAll();
         if (toastMsg) showToast(toastMsg);
@@ -2999,9 +3281,13 @@
         requestAnimationFrame(() => document.documentElement.classList.remove('no-transitions'));
       }
 
-      function applyTheme(theme, animate = false) {
+      function applyTheme(theme, animate = false, opts = {}) {
         state.theme = theme === 'dark' ? 'dark' : 'light';
-        withoutTransitions(() => document.documentElement.setAttribute('data-theme', state.theme));
+        const root = document.documentElement;
+        if (root.getAttribute('data-theme') !== state.theme) {
+          if (opts.skipReflow) root.setAttribute('data-theme', state.theme);
+          else withoutTransitions(() => root.setAttribute('data-theme', state.theme));
+        }
         const btn = $('themeToggleBtn');
         btn.innerHTML = state.theme === 'dark' ? SUN_ICON : MOON_ICON;
         if (animate) {
@@ -3012,12 +3298,17 @@
         store.set('lume_theme', state.theme);
       }
 
-      function estimateSectionHeight(itemCount, hasMoreBar, isCollapsed) {
-        if (isCollapsed) return 40;
+      function computeSectionHeightMetrics() {
         const sbOpen = !document.body.classList.contains('sidebar-collapsed') && window.innerWidth > 900;
         const gridW = Math.max(300, Math.min(window.innerWidth - (sbOpen ? 340 : 56), 1064));
         const estCols = state.density === 'list' ? 1 : (state.density === 'compact' ? Math.max(2, Math.floor((gridW + 9) / 181)) : Math.max(2, Math.floor((gridW + 12) / 240)));
         const estRowH = state.density === 'list' ? 50 : (state.density === 'compact' ? 56 : 78);
+        return { estCols, estRowH };
+      }
+
+      function estimateSectionHeight(itemCount, hasMoreBar, isCollapsed, metrics = null) {
+        if (isCollapsed) return 40;
+        const { estCols, estRowH } = metrics || computeSectionHeightMetrics();
         return Math.ceil(Math.max(1, itemCount) / estCols) * estRowH + (hasMoreBar ? 82 : 42);
       }
 
@@ -3084,11 +3375,16 @@
         parkCardFlyout();
         activeSheenCard = null;
         activeSheenRect = null;
-        document.body.setAttribute('data-density', nextDensity);
-        for (const section of container.querySelectorAll('[data-section-cat]')) {
-          const count = section.querySelector('.bookmarks-grid')?.children.length || 1;
-          const hasMore = Boolean(section.querySelector('.section-more-bar'));
-          section.style.setProperty('--est-h', `${estimateSectionHeight(count, hasMore, section.classList.contains('collapsed'))}px`);
+        pendingHoverCard = null;
+        container.setAttribute('data-density', nextDensity);
+        const sections = container.querySelectorAll('[data-section-cat]');
+        if (sections.length > 0) {
+          const metrics = computeSectionHeightMetrics();
+          for (const section of sections) {
+            const count = section.querySelector('.bookmarks-grid')?.children.length || 1;
+            const hasMore = Boolean(section.querySelector('.section-more-bar'));
+            section.style.setProperty('--est-h', `${estimateSectionHeight(count, hasMore, section.classList.contains('collapsed'), metrics)}px`);
+          }
         }
         schedulePageScrollMeasure(60);
         if (!from) return;
@@ -3132,13 +3428,16 @@
         syncClockVisibility();
 
         const wp = s.wallpaper || 'mist';
-        document.documentElement.setAttribute('data-wallpaper', wp);
+        if (document.documentElement.getAttribute('data-wallpaper') !== wp) {
+          document.documentElement.setAttribute('data-wallpaper', wp);
+        }
         const customLayer = $('customWallpaperLayer');
         if (s.customWallpaperUrl && /^https?:\/\//i.test(s.customWallpaperUrl)) {
-          customLayer.style.backgroundImage = `url("${s.customWallpaperUrl.replace(/"/g, '%22')}")`;
+          const nextBg = `url("${s.customWallpaperUrl.replace(/"/g, '%22')}")`;
+          if (customLayer.style.backgroundImage !== nextBg) customLayer.style.backgroundImage = nextBg;
           customLayer.classList.add('active');
         } else {
-          customLayer.style.backgroundImage = '';
+          if (customLayer.style.backgroundImage) customLayer.style.backgroundImage = '';
           customLayer.classList.remove('active');
         }
 
@@ -3211,13 +3510,21 @@
         window.open(eng.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
       }
 
-      function updateBatchBar() {
+      let batchSelectRevision = -1;
+
+      function updateBatchCount() {
         $('batchCountEl').textContent = `已选 ${state.selectedIds.size} 项`;
+      }
+
+      function updateBatchBar(forceRebuildSelect = false) {
+        updateBatchCount();
         const sel = $('batchTargetCat');
-        if (sel) {
-          const prev = sel.value;
-          sel.innerHTML = buildTwoLevelSelectHtml(prev || state.data.categories[0]?.id);
-        }
+        if (!sel) return;
+        ensureDerived();
+        if (!forceRebuildSelect && batchSelectRevision === derived.revision && sel.options.length > 0) return;
+        batchSelectRevision = derived.revision;
+        const prev = sel.value;
+        sel.innerHTML = buildTwoLevelSelectHtml(prev || state.data.categories[0]?.id);
       }
 
       function updateAdminUI() {
@@ -3246,7 +3553,13 @@
       const treeFlyoutEditBtn = $('treeFlyoutEditBtn');
       const treeFlyoutDelBtn = $('treeFlyoutDelBtn');
 
+      let currentFlyoutCard = null;
+
       function parkCardFlyout() {
+        if (currentFlyoutCard) {
+          currentFlyoutCard.classList.remove('has-flyout');
+          currentFlyoutCard = null;
+        }
         if (cardActionsFlyout.parentElement !== document.body) document.body.appendChild(cardActionsFlyout);
       }
       function parkTreeFlyout() {
@@ -3303,8 +3616,9 @@
 
         for (const p of primaries) {
           const subs = getSubCategories(p.id);
-          const pMatch = !kw || p.name.toLowerCase().includes(kw) || getPinyinInitials(p.name).includes(kw);
-          const matchedSubs = pMatch ? subs : subs.filter((s) => s.name.toLowerCase().includes(kw) || getPinyinInitials(s.name).includes(kw));
+          const pNameL = derived.catNameLowerById.get(p.id) || '';
+          const pMatch = !kw || pNameL.includes(kw) || getCategoryNamePy(p.id, p.name).includes(kw);
+          const matchedSubs = pMatch ? subs : subs.filter((s) => (derived.catNameLowerById.get(s.id) || '').includes(kw) || getCategoryNamePy(s.id, s.name).includes(kw));
           if (!pMatch && matchedSubs.length === 0) continue;
 
           const isExpanded = kw ? true : state.expandedTreeCats.has(p.id);
@@ -3341,6 +3655,35 @@
         }
 
         $('sidebarTree').innerHTML = parts.join('');
+      }
+
+      function syncSidebarActiveState() {
+        const tree = $('sidebarTree');
+        if (!tree || tree.children.length === 0) {
+          renderSidebar();
+          return;
+        }
+        const hasQuery = Boolean(state.query.trim());
+        for (const el of tree.querySelectorAll('.tree-row.active, .sub-row.active')) {
+          el.classList.remove('active');
+        }
+        if (!hasQuery) {
+          if (state.view === 'all' || state.view === 'pinned') {
+            const navBtn = tree.querySelector(`[data-nav="${state.view}"]`);
+            if (navBtn) navBtn.classList.add('active');
+          } else if (state.view === 'cat' && state.activeCatId) {
+            const cat = getCatById(state.activeCatId);
+            if (cat) {
+              const parentId = cat.parentId || cat.id;
+              if (state.expandedTreeCats.has(parentId)) {
+                const grp = tree.querySelector(`.tree-group[data-tree-group="${CSS.escape(parentId)}"]`);
+                if (grp) grp.classList.add('expanded');
+              }
+              const row = tree.querySelector(`[data-tree-cat="${CSS.escape(cat.id)}"]`);
+              if (row) row.classList.add('active');
+            }
+          }
+        }
       }
 
       function updateSidebarCountsInPlace() {
@@ -3414,23 +3757,24 @@
         const showPath = Boolean(opts.showPath);
         const selectedClass = idx === state.selectedIndex ? 'keyboard-selected' : '';
         const batchSelected = state.batchMode && state.selectedIds.has(bm.id) ? 'batch-selected' : '';
-        const enterClass = animateCards && idx < 24 ? 'enter-reveal' : '';
+        const enterClass = animateCards && idx < 12 ? 'enter-reveal' : '';
         const landedClass = (opts.landedId ?? state.justLandedId) === bm.id ? 'just-landed' : '';
         const staggerStyle = enterClass ? `style="--stagger:${Math.min(idx * 16, 160)}ms"` : '';
         const bgColor = bm.color || colorForString(bm.title + bm.url);
-        const host = hostnameOf(bm.url);
+        const urlMeta = getUrlMeta(bm.url);
+        const host = urlMeta.host;
         const subtitle = bm.desc || host;
-        const cacheKey = faviconCacheKey(bm);
+        const cacheKey = isDirectIconUrl(bm.icon) ? bm.icon.trim() : (urlMeta.origin || bm.url || bm.id);
         const cachedSrc = faviconCache.get(cacheKey);
-        const candidates = cachedSrc === undefined ? resolveFaviconCandidates(bm) : [];
+        const hasPotentialIcon = cachedSrc === undefined && (isDirectIconUrl(bm.icon) || (Boolean(urlMeta.origin) && !urlMeta.isExample));
 
         let iconBoxHtml = '';
         if (cachedSrc && cachedSrc !== 'none') {
-          iconBoxHtml = `<div class="bm-icon-box has-img instant" data-hydrated="1" data-cache-key="${escapeHtml(cacheKey)}"><span class="bm-icon-fallback" style="background:${escapeHtml(bgColor)}">${escapeHtml(firstCharOf(bm.title))}</span><img class="bm-icon-img loaded" src="${escapeHtml(cachedSrc)}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.classList.remove('loaded');this.parentElement.classList.remove('has-img');this.parentElement.classList.add('is-fallback')" /></div>`;
-        } else if (cachedSrc === 'none' || candidates.length === 0) {
+          iconBoxHtml = `<div class="bm-icon-box has-img instant" data-hydrated="1"><span class="bm-icon-fallback" style="background:${escapeHtml(bgColor)}">${escapeHtml(firstCharOf(bm.title))}</span><img class="bm-icon-img loaded" src="${escapeHtml(cachedSrc)}" alt="" decoding="async" referrerpolicy="no-referrer" /></div>`;
+        } else if (cachedSrc === 'none' || !hasPotentialIcon) {
           iconBoxHtml = `<div class="bm-icon-box is-fallback instant" data-hydrated="1"><span class="bm-icon-fallback" style="background:${escapeHtml(bgColor)}">${escapeHtml(firstCharOf(bm.title))}</span></div>`;
         } else {
-          iconBoxHtml = `<div class="bm-icon-box is-loading" data-cache-key="${escapeHtml(cacheKey)}" data-candidates='${escapeHtml(JSON.stringify(candidates))}'><span class="bm-icon-fallback" style="background:${escapeHtml(bgColor)}">${escapeHtml(firstCharOf(bm.title))}</span><img class="bm-icon-img" alt="" decoding="async" referrerpolicy="no-referrer" /></div>`;
+          iconBoxHtml = `<div class="bm-icon-box is-loading" data-fav-pending="1"><span class="bm-icon-fallback" style="background:${escapeHtml(bgColor)}">${escapeHtml(firstCharOf(bm.title))}</span><img class="bm-icon-img" alt="" decoding="async" referrerpolicy="no-referrer" /></div>`;
         }
 
         const pinBadge = bm.pinned && !isPinnedView
@@ -3449,6 +3793,20 @@
       let renderChunkRaf = null;
       let previewObserver = null;
       const pendingPreviews = new Map();
+      const queuedPreviewMounts = new Set();
+      let previewFlushRaf = null;
+
+      // Single delegated error fallback for cached favicons (no inline onerror handlers per card).
+      $('sectionsContainer').addEventListener('error', (event) => {
+        const img = event.target;
+        if (!img || !img.classList || !img.classList.contains('bm-icon-img')) return;
+        img.classList.remove('loaded');
+        const box = img.parentElement;
+        if (box) {
+          box.classList.remove('has-img', 'is-loading');
+          box.classList.add('is-fallback');
+        }
+      }, true);
 
       // Mount a focused section too, so Tab can reach its links without a scroll event.
       $('sectionsContainer').addEventListener('focusin', (event) => {
@@ -3460,19 +3818,76 @@
         const makeCards = pendingPreviews.get(section);
         if (!makeCards) return;
         pendingPreviews.delete(section);
+        queuedPreviewMounts.delete(section);
         previewObserver?.unobserve(section);
         const grid = section.querySelector('.bookmarks-grid');
+        if (!grid) return;
         grid.innerHTML = makeCards();
         observeFaviconsIn(grid);
         if (!pendingPreviews.size) previewObserver?.disconnect();
       }
 
+      function flushPreviewMounts() {
+        previewFlushRaf = null;
+        if (thumbDragState || queuedPreviewMounts.size === 0) return;
+        const vh = window.innerHeight;
+        const candidates = [];
+        for (const section of queuedPreviewMounts) {
+          if (!section.isConnected || !pendingPreviews.has(section)) {
+            queuedPreviewMounts.delete(section);
+            continue;
+          }
+          const rect = section.getBoundingClientRect();
+          // Skip sections already scrolled well past the buffer during rapid scrolls.
+          if (rect.bottom < -650 || rect.top > vh + 650) {
+            queuedPreviewMounts.delete(section);
+            continue;
+          }
+          const dist = rect.top < 0 ? (rect.bottom < 0 ? -rect.bottom : 0) : (rect.top > vh ? rect.top - vh : 0);
+          candidates.push({ section, dist });
+        }
+        if (candidates.length === 0) return;
+        candidates.sort((a, b) => a.dist - b.dist);
+        const start = performance.now();
+        let mounted = 0;
+        for (const { section, dist } of candidates) {
+          mountPreview(section);
+          mounted += 1;
+          // Always finish truly in-viewport sections immediately; pace offscreen buffer mounts.
+          if (dist > 0 && (mounted >= 2 || performance.now() - start > 7)) break;
+        }
+        if (queuedPreviewMounts.size > 0) schedulePreviewFlush();
+      }
+
+      function schedulePreviewFlush() {
+        if (thumbDragState || previewFlushRaf !== null || queuedPreviewMounts.size === 0) return;
+        previewFlushRaf = requestAnimationFrame(flushPreviewMounts);
+      }
+
+      function mountVisiblePendingPreviews() {
+        if (pendingPreviews.size === 0) return;
+        const vh = window.innerHeight;
+        for (const section of pendingPreviews.keys()) {
+          if (!section.isConnected) continue;
+          const rect = section.getBoundingClientRect();
+          if (rect.bottom >= -500 && rect.top <= vh + 500) {
+            queuedPreviewMounts.add(section);
+          }
+        }
+        schedulePreviewFlush();
+      }
+
       function bindPreviews(container, factories) {
         if (!factories.size) return;
         previewObserver = new IntersectionObserver((entries) => {
+          let added = false;
           for (const entry of entries) {
-            if (entry.isIntersecting && entry.target.isConnected) mountPreview(entry.target);
+            if (entry.isIntersecting && entry.target.isConnected && pendingPreviews.has(entry.target)) {
+              queuedPreviewMounts.add(entry.target);
+              added = true;
+            }
           }
+          if (added) schedulePreviewFlush();
         }, { rootMargin: '500px 0px' });
         for (const section of container.querySelectorAll('[data-section-cat]')) {
           const makeCards = factories.get(section.dataset.sectionCat);
@@ -3702,10 +4117,13 @@
         previewObserver?.disconnect();
         previewObserver = null;
         pendingPreviews.clear();
+        queuedPreviewMounts.clear();
+        if (previewFlushRaf !== null) { cancelAnimationFrame(previewFlushRaf); previewFlushRaf = null; }
         if (renderChunkRaf) { cancelAnimationFrame(renderChunkRaf); renderChunkRaf = null; }
         parkCardFlyout();
         activeSheenCard = null;
         activeSheenRect = null;
+        pendingHoverCard = null;
 
         syncClockVisibility();
         const animateCards = Boolean(options.animate);
@@ -3720,21 +4138,16 @@
         const flatMatches = [];
         const sectionsHtml = [];
         const previewFactories = new Map();
-        const deferOverview = !q && state.view === 'all' && bookmarks.length >= 500 &&
+        const deferOverview = !q && state.view === 'all' && bookmarks.length >= 120 &&
           !state.batchMode && typeof IntersectionObserver !== 'undefined';
         const landedId = state.justLandedId;
         let renderedCardCount = 0;
         let searchTotalHits = 0;
 
         if (q) {
-          // 1. Global Search Mode
+          // 1. Global Search Mode (Flat Array + Prefix Incremental Filter)
           const t0 = performance.now();
-          const scored = [];
-          for (const bm of bookmarks) {
-            const s = scoreBookmark(bm, qLower);
-            if (s > 0) scored.push({ bm, score: s });
-          }
-          scored.sort((a, b) => b.score - a.score);
+          const scored = searchBookmarks(qLower);
           const elapsed = Math.max(0.1, performance.now() - t0).toFixed(1);
 
           lastSearchScored = scored;
@@ -3861,6 +4274,7 @@
           const primaries = getPrimaryCategories();
           const byPrimary = derived.bookmarksByPrimary;
           const previewCap = PREVIEW_LIMITS[state.density] || 12;
+          const secHeightMetrics = computeSectionHeightMetrics();
           for (const p of primaries) {
             const pBms = byPrimary.get(p.id) || [];
             if (!state.authenticated && pBms.length === 0) continue;
@@ -3897,7 +4311,7 @@
             }
             const subs = getSubCategories(p.id);
             const quickAddTarget = subs[0]?.id || p.id;
-            const estH = estimateSectionHeight(shown.length, Boolean(moreBarHtml), isCollapsed);
+            const estH = estimateSectionHeight(shown.length, Boolean(moreBarHtml), isCollapsed, secHeightMetrics);
             sectionsHtml.push(buildCollapsibleSectionHtml(p.id, p.name, pBms.length, cardsHtml, emptyHint, moreBarHtml, isCollapsed, estH, quickAddTarget));
           }
         }
@@ -3986,17 +4400,38 @@
           }
         }
         document.body.classList.remove('mobile-drawer-open');
-        renderSidebar();
+        syncSidebarActiveState();
         renderSections({ animate });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: 'smooth' });
       }
+
+      let sidebarWorkspaceAnim = null;
 
       function toggleSidebar() {
         if (window.innerWidth <= 900) {
           document.body.classList.toggle('mobile-drawer-open');
         } else {
+          const workspace = document.querySelector('.workspace');
+          const canFlip = Boolean(workspace && typeof workspace.animate === 'function' &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          if (sidebarWorkspaceAnim) {
+            sidebarWorkspaceAnim.cancel();
+            sidebarWorkspaceAnim = null;
+          }
+          const beforeLeft = canFlip ? workspace.getBoundingClientRect().left : 0;
           const collapsed = document.body.classList.toggle('sidebar-collapsed');
           store.set('lume_sidebar_collapsed', collapsed ? '1' : '0');
+          if (canFlip) {
+            const dx = beforeLeft - workspace.getBoundingClientRect().left;
+            if (Math.abs(dx) >= 1) {
+              const anim = workspace.animate([
+                { transform: `translate3d(${dx}px, 0, 0)` },
+                { transform: 'none' },
+              ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+              sidebarWorkspaceAnim = anim;
+              anim.onfinish = anim.oncancel = () => { if (sidebarWorkspaceAnim === anim) sidebarWorkspaceAnim = null; };
+            }
+          }
           schedulePageScrollMeasure(340);
         }
       }
@@ -4244,14 +4679,14 @@
         box.classList.remove('has-img', 'is-loading', 'is-fallback');
         img.classList.remove('loaded');
         const candidates = [];
-        if (customIcon && /^https?:\/\//i.test(customIcon)) candidates.push(customIcon);
+        if (isDirectIconUrl(customIcon)) candidates.push(customIcon);
         if (url) {
-          try {
-            const u = new URL(url);
-            candidates.push(`${u.origin}/favicon.ico`);
-            candidates.push(`https://favicon.im/${encodeURIComponent(u.hostname)}?larger=true`);
-            candidates.push(`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`);
-          } catch {}
+          const meta = getUrlMeta(url);
+          if (meta.origin) {
+            candidates.push(`${meta.origin}/favicon.ico`);
+            candidates.push(`https://favicon.im/${encodeURIComponent(meta.hostname)}?larger=true`);
+            candidates.push(`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(meta.origin)}`);
+          }
         }
         if (candidates.length === 0) { box.classList.add('is-fallback'); return; }
         box.classList.add('is-loading');
@@ -4398,7 +4833,7 @@
         if (!target) return;
         const newTitle = $('bmTitle').value.trim();
         const newDesc = $('bmDesc').value.trim();
-        const newIcon = normalizeUrl($('bmIcon').value);
+        const newIcon = normalizeIconInput($('bmIcon').value);
         const newCat = $('bmCategory').value;
         if (newTitle) target.title = newTitle;
         if (newDesc) target.desc = newDesc;
@@ -4431,7 +4866,7 @@
         const title = $('bmTitle').value.trim() || hostnameOf(normalized);
         const categoryId = $('bmCategory').value;
         const desc = $('bmDesc').value.trim();
-        const icon = normalizeUrl($('bmIcon').value);
+        const icon = normalizeIconInput($('bmIcon').value);
 
         try {
           if (id) {
@@ -4470,8 +4905,15 @@
                     const box = card.querySelector('.bm-icon-box');
                     if (box) {
                       box.dataset.hydrated = '0';
-                      box.dataset.cacheKey = faviconCacheKey(target);
-                      box.dataset.candidates = JSON.stringify(resolveFaviconCandidates(target));
+                      box.dataset.favPending = '1';
+                      if (!box.querySelector('.bm-icon-img')) {
+                        const newImg = document.createElement('img');
+                        newImg.className = 'bm-icon-img';
+                        newImg.alt = '';
+                        newImg.decoding = 'async';
+                        newImg.referrerPolicy = 'no-referrer';
+                        box.appendChild(newImg);
+                      }
                       box.classList.remove('has-img', 'instant', 'is-fallback');
                       box.classList.add('is-loading');
                       loadBoxFavicon(box);
@@ -4607,26 +5049,38 @@
         const allCollapsed = ids.every((id) => state.collapsedSections.has(id));
         if (allCollapsed) { ids.forEach((id) => state.collapsedSections.delete(id)); showToast('已展开当前全部分组'); }
         else { ids.forEach((id) => state.collapsedSections.add(id)); showToast('已折叠当前全部分组'); }
-        secs.forEach((sec) => {
-          const collapsed = state.collapsedSections.has(sec.dataset.sectionCat);
-          sec.classList.toggle('collapsed', collapsed);
-          const btn = sec.querySelector('[data-toggle-collapse]');
-          if (btn) btn.setAttribute('aria-expanded', String(!collapsed));
-        });
-        schedulePageScrollMeasure(320);
+        const applyToggle = () => {
+          secs.forEach((sec) => {
+            const collapsed = state.collapsedSections.has(sec.dataset.sectionCat);
+            sec.classList.toggle('collapsed', collapsed);
+            const btn = sec.querySelector('[data-toggle-collapse]');
+            if (btn) btn.setAttribute('aria-expanded', String(!collapsed));
+          });
+        };
+        if (secs.length > 3) withoutTransitions(applyToggle);
+        else applyToggle();
+        if (allCollapsed) mountVisiblePendingPreviews();
+        schedulePageScrollMeasure(secs.length > 3 ? 40 : 320);
       });
 
-      // Shared card actions and frame-coalesced specular sheen
+      // Shared card actions and frame-coalesced specular sheen (Read-then-Write, zero layout thrashing)
       let activeSheenCard = null;
       let activeSheenRect = null;
+      let pendingHoverCard = null;
       let sheenRaf = null;
       let sheenClientX = 0;
       let sheenClientY = 0;
+      let hasSheenCoords = false;
 
       function attachCardFlyout(card) {
         if (!state.authenticated || state.batchMode || !card) return;
         const bmId = card.dataset.bmId;
         if (!bmId) return;
+        if (currentFlyoutCard && currentFlyoutCard !== card) {
+          currentFlyoutCard.classList.remove('has-flyout');
+        }
+        currentFlyoutCard = card;
+        card.classList.add('has-flyout');
         if (cardActionsFlyout.parentElement !== card) card.appendChild(cardActionsFlyout);
         ensureDerived();
         const bm = derived.bookmarkById.get(bmId);
@@ -4640,22 +5094,44 @@
         if (starSvg) starSvg.setAttribute('fill', pinned ? 'currentColor' : 'none');
       }
 
+      function flushHoverFrame() {
+        sheenRaf = null;
+        if (thumbDragState || state.dragPayload) return;
+        const card = pendingHoverCard;
+        if (!card || !card.isConnected) {
+          activeSheenCard = null;
+          activeSheenRect = null;
+          if (!cardActionsFlyout.contains(document.activeElement)) parkCardFlyout();
+          return;
+        }
+        const switched = card !== activeSheenCard;
+        if (switched || !activeSheenRect) {
+          // Read geometry BEFORE mutating DOM / classes to avoid forced synchronous layout.
+          activeSheenCard = card;
+          activeSheenRect = card.getBoundingClientRect();
+        }
+        if (switched) attachCardFlyout(card);
+        if (hasSheenCoords && activeSheenRect) {
+          activeSheenCard.style.setProperty('--mx', `${sheenClientX - activeSheenRect.left}px`);
+          activeSheenCard.style.setProperty('--my', `${sheenClientY - activeSheenRect.top}px`);
+        }
+      }
+
+      function scheduleHoverFrame() {
+        if (!sheenRaf) sheenRaf = requestAnimationFrame(flushHoverFrame);
+      }
+
       $('sectionsContainer').addEventListener('pointerover', (e) => {
         if (thumbDragState || state.dragPayload) return;
         const card = e.target.closest('.bm-card');
-        if (!card) {
-          if (activeSheenCard && !cardActionsFlyout.contains(document.activeElement)) {
-            activeSheenCard = null;
-            activeSheenRect = null;
-            parkCardFlyout();
-          }
-          return;
+        if (card === pendingHoverCard) return;
+        pendingHoverCard = card || null;
+        if (card) {
+          sheenClientX = e.clientX;
+          sheenClientY = e.clientY;
+          hasSheenCoords = true;
         }
-        if (card !== activeSheenCard) {
-          activeSheenCard = card;
-          activeSheenRect = card.getBoundingClientRect();
-          attachCardFlyout(card);
-        }
+        scheduleHoverFrame();
       }, { passive: true });
 
       $('sectionsContainer').addEventListener('focusin', (e) => {
@@ -4664,29 +5140,25 @@
       });
 
       $('sectionsContainer').addEventListener('pointerleave', () => {
+        pendingHoverCard = null;
         activeSheenCard = null;
         activeSheenRect = null;
+        hasSheenCoords = false;
+        if (sheenRaf) { cancelAnimationFrame(sheenRaf); sheenRaf = null; }
         if (!cardActionsFlyout.contains(document.activeElement)) parkCardFlyout();
       });
 
       $('sectionsContainer').addEventListener('pointermove', (e) => {
         if (thumbDragState || state.dragPayload) return;
-        if (!activeSheenCard || !activeSheenRect) {
+        if (!pendingHoverCard) {
           const card = e.target.closest('.bm-card');
           if (!card) return;
-          activeSheenCard = card;
-          activeSheenRect = card.getBoundingClientRect();
+          pendingHoverCard = card;
         }
         sheenClientX = e.clientX;
         sheenClientY = e.clientY;
-        if (!sheenRaf) {
-          sheenRaf = requestAnimationFrame(() => {
-            sheenRaf = null;
-            if (!activeSheenCard || !activeSheenRect) return;
-            activeSheenCard.style.setProperty('--mx', `${sheenClientX - activeSheenRect.left}px`);
-            activeSheenCard.style.setProperty('--my', `${sheenClientY - activeSheenRect.top}px`);
-          });
-        }
+        hasSheenCoords = true;
+        scheduleHoverFrame();
       }, { passive: true });
 
       $('sectionsContainer').addEventListener('click', async (e) => {
@@ -4712,6 +5184,7 @@
           if (secEl) {
             secEl.classList.toggle('collapsed', willCollapse);
             toggleCollapseBtn.setAttribute('aria-expanded', String(!willCollapse));
+            if (!willCollapse) mountPreview(secEl);
             schedulePageScrollMeasure(300);
           }
           return;
@@ -4723,12 +5196,24 @@
             e.preventDefault();
             e.stopPropagation();
             const bmId = card.dataset.bmId;
-            if (state.selectedIds.has(bmId)) state.selectedIds.delete(bmId);
-            else state.selectedIds.add(bmId);
-            $('sectionsContainer').querySelectorAll(`.bm-card[data-bm-id="${CSS.escape(bmId)}"]`).forEach((c) => {
-              c.classList.toggle('batch-selected', state.selectedIds.has(bmId));
-            });
-            updateBatchBar();
+            const willSelect = !state.selectedIds.has(bmId);
+            if (willSelect) state.selectedIds.add(bmId);
+            else state.selectedIds.delete(bmId);
+            card.classList.toggle('batch-selected', willSelect);
+            ensureDerived();
+            const bm = derived.bookmarkById.get(bmId);
+            if (bm?.pinned && state.view === 'all') {
+              const sel = `.bm-card[data-bm-id="${CSS.escape(bmId)}"]`;
+              const pinnedCard = $('sectionsContainer').querySelector(`.pinned-section ${sel}`);
+              if (pinnedCard && pinnedCard !== card) pinnedCard.classList.toggle('batch-selected', willSelect);
+              const cat = derived.categoryById.get(bm.categoryId);
+              const secId = cat?.parentId || cat?.id;
+              if (secId) {
+                const secCard = $('sectionsContainer').querySelector(`.cat-section[data-section-cat="${CSS.escape(secId)}"] ${sel}`);
+                if (secCard && secCard !== card) secCard.classList.toggle('batch-selected', willSelect);
+              }
+            }
+            updateBatchCount();
             return;
           }
         }
@@ -4781,7 +5266,7 @@
           parkCardFlyout();
           state.data.bookmarks = state.data.bookmarks.filter((b) => b.id !== bm.id);
           invalidateDerived();
-          state.searchIndex.delete(bm.id);
+          removeBookmarkFromSearchIndex(bm.id);
           state.filteredBookmarks = state.filteredBookmarks.filter((b) => b.id !== bm.id);
           $('sectionsContainer').querySelectorAll(`.bm-card[data-bm-id="${CSS.escape(bm.id)}"]`).forEach((c) => c.remove());
           updateSidebarCountsInPlace();
@@ -4895,6 +5380,10 @@
           return;
         }
         indexSingleBookmark(moved, getCategoryPathLabel(moved.categoryId));
+        if (searchIndexCursor < state.data.bookmarks.length) {
+          searchIndexCursor = 0;
+          scheduleSearchIndexIdleStep();
+        }
         state.justLandedId = moved.id;
         try { await persistState('已保存网址排序', { skipIndex: true }); } catch (err) { showToast(err.message); }
       });
@@ -5023,6 +5512,8 @@
         state.selectedIds.clear();
         if (state.batchMode) {
           parkCardFlyout();
+          if (previewFlushRaf !== null) { cancelAnimationFrame(previewFlushRaf); previewFlushRaf = null; }
+          queuedPreviewMounts.clear();
           // “全选当前” includes every preview, not just the ones already in view.
           for (const section of pendingPreviews.keys()) mountPreview(section);
         }
@@ -5041,7 +5532,7 @@
         if (allSelected) visibleIds.forEach((id) => state.selectedIds.delete(id));
         else visibleIds.forEach((id) => state.selectedIds.add(id));
         cards.forEach((c) => c.classList.toggle('batch-selected', state.selectedIds.has(c.dataset.bmId)));
-        updateBatchBar();
+        updateBatchCount();
       });
 
       $('batchMoveBtn').addEventListener('click', async () => {
@@ -5074,8 +5565,15 @@
         const cnt = state.selectedIds.size;
         if (cnt === 0) return showToast('请先点选要删除的网址卡片');
         if (!window.confirm(`确定批量删除已选中的 ${cnt} 个网址吗？此操作不可撤销。`)) return;
-        state.data.bookmarks = state.data.bookmarks.filter((b) => !state.selectedIds.has(b.id));
-        state.selectedIds.forEach((id) => state.searchIndex.delete(id));
+        const deletedIds = state.selectedIds;
+        state.data.bookmarks = state.data.bookmarks.filter((b) => !deletedIds.has(b.id));
+        deletedIds.forEach((id) => state.searchIndex.delete(id));
+        searchEntries = searchEntries.filter((e) => !deletedIds.has(e.id));
+        if (searchIndexCursor < state.data.bookmarks.length) {
+          searchIndexCursor = 0;
+          scheduleSearchIndexIdleStep();
+        }
+        invalidateSearchCache();
         state.selectedIds.clear();
         try { await persistState(`已批量删除 ${cnt} 个网址`, { skipIndex: true }); } catch (err) { showToast(err.message); }
       });
@@ -5344,7 +5842,8 @@
           if (state.serverMode) {
             const res = await apiFetch('/api/import', { method: 'POST', body: JSON.stringify({ mode, ...state.pendingImport }) });
             state.data = res.data;
-            rebuildSearchIndex();
+            invalidateDerived();
+            rebuildSearchIndex({ lazy: true });
             applySettingsToDom();
             renderAll();
             closeModal('importExportModal');
@@ -5525,6 +6024,10 @@
         engineTrigger.setAttribute('aria-expanded', 'false');
       });
 
+      searchInput.addEventListener('focus', () => {
+        if (searchIndexCursor < state.data.bookmarks.length) scheduleSearchIndexIdleStep();
+      });
+
       searchInput.addEventListener('input', () => {
         state.query = searchInput.value;
         state.searchLimit = 48;
@@ -5544,7 +6047,7 @@
         state.searchLimit = 48;
         state.selectedIndex = -1;
         $('searchClearBtn').classList.remove('visible');
-        renderSidebar();
+        syncSidebarActiveState();
         renderSections();
         searchInput.focus();
       });
@@ -5581,7 +6084,7 @@
           state.query = '';
           state.selectedIndex = -1;
           $('searchClearBtn').classList.remove('visible');
-          renderSidebar();
+          syncSidebarActiveState();
           renderSections();
           searchInput.blur();
         }
@@ -5684,7 +6187,6 @@
       }
 
       window.addEventListener('scroll', () => {
-        activeSheenCard = null;
         activeSheenRect = null;
         if (thumbDragState) return;
         if (!pageScrollRaf) {
@@ -5736,6 +6238,7 @@
         thumbDragState = null;
         iosScrollbar.classList.remove('dragging');
         document.body.classList.remove('scrollbar-dragging');
+        mountVisiblePendingPreviews();
         schedulePageScrollMeasure(60);
       };
       iosThumb.addEventListener('pointerup', endThumbDrag);
@@ -5751,9 +6254,13 @@
 
       backTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
+      document.addEventListener('visibilitychange', () => {
+        document.documentElement.classList.toggle('page-hidden', document.hidden);
+      });
+
       // ---------------- Bootstrap ----------------
       async function init() {
-        applyTheme(store.get('lume_theme') || 'light');
+        applyTheme(store.get('lume_theme') || 'light', false, { skipReflow: true });
         applyDensity(store.get('lume_density') || 'comfort');
         if (store.get('lume_sidebar_collapsed') === '1') document.body.classList.add('sidebar-collapsed');
 
@@ -5765,7 +6272,15 @@
 
         try {
           if (window.location.protocol === 'file:' || window.location.origin === 'null') throw new Error('static-preview');
-          const boot = await apiFetch('/api/bootstrap');
+          let boot = null;
+          if (window.__pnEarlyBootstrap) {
+            const early = await window.__pnEarlyBootstrap;
+            window.__pnEarlyBootstrap = null;
+            if (early && early.ok && early.data) boot = early.data;
+            else throw new Error('early-bootstrap-failed');
+          } else {
+            boot = await apiFetch('/api/bootstrap');
+          }
           state.serverMode = true;
           state.authenticated = Boolean(boot.authenticated);
           state.isDefaultPassword = Boolean(boot.isDefaultPassword);
@@ -5782,13 +6297,14 @@
           }
         }
 
+        invalidateDerived();
         // Expand first 2 primary categories by default in sidebar for immediate 2-level discoverability
         const firstTwo = getPrimaryCategories().slice(0, 2);
         firstTwo.forEach((p) => state.expandedTreeCats.add(p.id));
 
-        rebuildSearchIndex();
         applySettingsToDom();
         renderAll({ animate: true });
+        rebuildSearchIndex({ lazy: true });
         requestAnimationFrame(measurePageScroll);
 
         // Support Bookmarklet deep-link: /?capture=1&url=...&title=...

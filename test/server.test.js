@@ -3,8 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 // Isolate test data dir before loading server.js
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'purenav-test-'));
@@ -128,6 +130,79 @@ test('HTTP endpoints: /health, auth, /api/inspect-url duplicate detection, /api/
     const impj = await imp.json();
     assert.equal(impj.addedBookmarks, 1);
     assert.ok(impj.data.bookmarks.some((b) => b.title === 'Rust'));
+
+    // Duplicate index must invalidate immediately after import
+    const inspRust = await fetch(`${base}/api/inspect-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ url: 'https://rust-lang.org/' }),
+    });
+    assert.equal(inspRust.status, 200);
+    const rustJ = await inspRust.json();
+    assert.equal(rustJ.duplicateKind, 'exact');
+    assert.equal(rustJ.duplicate.title, 'Rust');
+
+    // Compression (br/gzip) and ETag 304 revalidation on / and /api/bootstrap
+    const rawGet = (urlPath, headers = {}) => new Promise((resolve, reject) => {
+      const req = http.get(`${base}${urlPath}`, { headers }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+    });
+
+    const htmlBr = await rawGet('/', { 'Accept-Encoding': 'br, gzip' });
+    assert.equal(htmlBr.status, 200);
+    assert.equal(htmlBr.headers['content-encoding'], 'br');
+    assert.ok(htmlBr.headers.etag);
+    const htmlPlain = zlib.brotliDecompressSync(htmlBr.body).toString('utf8');
+    assert.ok(htmlPlain.includes('__pnEarlyBootstrap'));
+
+    const html304 = await rawGet('/', { 'Accept-Encoding': 'br, gzip', 'If-None-Match': htmlBr.headers.etag });
+    assert.equal(html304.status, 304);
+    assert.equal(html304.body.length, 0);
+
+    const bootGuest = await rawGet('/api/bootstrap', { 'Accept-Encoding': 'gzip' });
+    assert.equal(bootGuest.status, 200);
+    assert.equal(bootGuest.headers['content-encoding'], 'gzip');
+    assert.ok(bootGuest.headers.etag);
+    const bootGuestJson = JSON.parse(zlib.gunzipSync(bootGuest.body).toString('utf8'));
+    assert.equal(bootGuestJson.authenticated, false);
+
+    const bootGuest304 = await rawGet('/api/bootstrap', { 'Accept-Encoding': 'gzip', 'If-None-Match': bootGuest.headers.etag });
+    assert.equal(bootGuest304.status, 304);
+
+    // Authenticated bootstrap must produce a different ETag and must not reuse guest 304
+    const bootAuthed = await rawGet('/api/bootstrap', {
+      'Accept-Encoding': 'gzip',
+      Cookie: cookie,
+      'If-None-Match': bootGuest.headers.etag,
+    });
+    assert.equal(bootAuthed.status, 200);
+    assert.notEqual(bootAuthed.headers.etag, bootGuest.headers.etag);
+    const bootAuthedJson = JSON.parse(zlib.gunzipSync(bootAuthed.body).toString('utf8'));
+    assert.equal(bootAuthedJson.authenticated, true);
+
+    // Mutating state invalidates bootstrap ETag
+    const putRes = await fetch(`${base}/api/state`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        ...bootAuthedJson.data,
+        settings: { ...bootAuthedJson.data.settings, siteTitle: 'PureNav Perf' },
+      }),
+    });
+    assert.equal(putRes.status, 200);
+    const bootAfterMut = await rawGet('/api/bootstrap', {
+      'Accept-Encoding': 'gzip',
+      Cookie: cookie,
+      'If-None-Match': bootAuthed.headers.etag,
+    });
+    assert.equal(bootAfterMut.status, 200);
+    assert.notEqual(bootAfterMut.headers.etag, bootAuthed.headers.etag);
+    const bootAfterMutJson = JSON.parse(zlib.gunzipSync(bootAfterMut.body).toString('utf8'));
+    assert.equal(bootAfterMutJson.data.settings.siteTitle, 'PureNav Perf');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });

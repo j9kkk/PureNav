@@ -5,6 +5,7 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const { version: APP_VERSION } = require('./package.json');
@@ -454,6 +455,53 @@ function loadOrInitStorage() {
 }
 
 let { config, appData } = loadOrInitStorage();
+let dataRevision = 1;
+const bootstrapCache = new Map();
+const staticFileCache = new Map();
+let duplicateIndexCache = { revision: 0, exact: new Map(), domain: new Map(), catPathById: new Map() };
+
+function bumpDataRevision() {
+  dataRevision += 1;
+  bootstrapCache.clear();
+  duplicateIndexCache.revision = 0;
+}
+
+const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.json', '.svg']);
+const BROTLI_OPTS = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } };
+
+function pickEncoding(req) {
+  const raw = String(req?.headers?.['accept-encoding'] || '').toLowerCase();
+  if (!raw) return '';
+  if (raw.includes('br')) return 'br';
+  if (raw.includes('gzip')) return 'gzip';
+  return '';
+}
+
+function makeWeakEtag(tagInput) {
+  const hash = crypto.createHash('sha1').update(tagInput).digest('base64url').slice(0, 16);
+  return `W/"${hash}"`;
+}
+
+function isEtagMatch(req, etag) {
+  const header = req?.headers?.['if-none-match'];
+  if (!header || !etag) return false;
+  if (header.trim() === '*') return true;
+  const stripWeak = (v) => v.trim().replace(/^W\//, '');
+  const target = stripWeak(etag);
+  return header.split(',').some((part) => stripWeak(part) === target);
+}
+
+function getEncodedBuffer(entry, encoding) {
+  if (encoding === 'br') {
+    if (!entry.br) entry.br = zlib.brotliCompressSync(entry.raw, BROTLI_OPTS);
+    return { buf: entry.br, encoding: 'br' };
+  }
+  if (encoding === 'gzip') {
+    if (!entry.gzip) entry.gzip = zlib.gzipSync(entry.raw, { level: 6 });
+    return { buf: entry.gzip, encoding: 'gzip' };
+  }
+  return { buf: entry.raw, encoding: '' };
+}
 
 function signSession(secret) {
   const exp = Date.now() + SESSION_TTL_MS;
@@ -512,6 +560,11 @@ function getClientIp(req) {
 
 function checkRateLimit(ip) {
   const now = Date.now();
+  if (loginAttempts.size > 500) {
+    for (const [k, v] of loginAttempts) {
+      if (now - v.windowStart > RATE_WINDOW_MS) loginAttempts.delete(k);
+    }
+  }
   const entry = loginAttempts.get(ip);
   if (!entry || now - entry.windowStart > RATE_WINDOW_MS) {
     loginAttempts.set(ip, { windowStart: now, count: 1 });
@@ -670,42 +723,88 @@ function extractMetaFromHtml(html, baseUrl) {
   return { title, desc, icon };
 }
 
-function getCategoryPath(catId) {
+function ensureDuplicateIndex() {
+  if (duplicateIndexCache.revision === dataRevision) return duplicateIndexCache;
   const byId = new Map(appData.categories.map((c) => [c.id, c]));
-  const cat = byId.get(catId);
-  if (!cat) return '未分类';
-  if (!cat.parentId) return cat.name;
-  const parent = byId.get(cat.parentId);
-  return parent ? `${parent.name} › ${cat.name}` : cat.name;
+  const catPathById = new Map();
+  for (const cat of appData.categories) {
+    if (!cat.parentId) catPathById.set(cat.id, cat.name);
+    else {
+      const parent = byId.get(cat.parentId);
+      catPathById.set(cat.id, parent ? `${parent.name} › ${cat.name}` : cat.name);
+    }
+  }
+  const exact = new Map();
+  const domain = new Map();
+  for (const bm of appData.bookmarks) {
+    const summary = {
+      id: bm.id,
+      title: bm.title,
+      url: bm.url,
+      categoryId: bm.categoryId,
+      categoryPath: catPathById.get(bm.categoryId) || '未分类',
+    };
+    const norm = normalizeBookmarkUrl(bm.url);
+    if (!exact.has(norm)) exact.set(norm, summary);
+    try {
+      const host = new URL(bm.url).hostname.toLowerCase().replace(/^www\./, '');
+      if (host && !domain.has(host)) domain.set(host, summary);
+    } catch {}
+  }
+  duplicateIndexCache = { revision: dataRevision, exact, domain, catPathById };
+  return duplicateIndexCache;
 }
 
 function findDuplicateBookmark(targetUrl) {
+  const idx = ensureDuplicateIndex();
   const normTarget = normalizeBookmarkUrl(targetUrl);
+  const exact = idx.exact.get(normTarget) || null;
+  if (exact) return { duplicate: exact, duplicateKind: 'exact' };
   let targetHost = '';
   try { targetHost = new URL(targetUrl).hostname.toLowerCase().replace(/^www\./, ''); } catch {}
-
-  let exact = null;
-  let domainMatch = null;
-  for (const bm of appData.bookmarks) {
-    if (normalizeBookmarkUrl(bm.url) === normTarget) {
-      exact = { id: bm.id, title: bm.title, url: bm.url, categoryId: bm.categoryId, categoryPath: getCategoryPath(bm.categoryId) };
-      break;
-    }
-    if (!domainMatch && targetHost) {
-      try {
-        const h = new URL(bm.url).hostname.toLowerCase().replace(/^www\./, '');
-        if (h === targetHost) {
-          domainMatch = { id: bm.id, title: bm.title, url: bm.url, categoryId: bm.categoryId, categoryPath: getCategoryPath(bm.categoryId) };
-        }
-      } catch {}
-    }
-  }
-  return { duplicate: exact || domainMatch, duplicateKind: exact ? 'exact' : (domainMatch ? 'domain' : null) };
+  const domainMatch = targetHost ? (idx.domain.get(targetHost) || null) : null;
+  return { duplicate: domainMatch, duplicateKind: domainMatch ? 'domain' : null };
 }
 
-function sendJson(res, status, data, extraHeaders = {}) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders });
-  res.end(JSON.stringify(data));
+function sendJson(res, status, data, extraHeaders = {}, req = null) {
+  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders };
+  const enc = raw.length > 1024 ? pickEncoding(req) : '';
+  if (enc) {
+    const out = enc === 'br' ? zlib.brotliCompressSync(raw, BROTLI_OPTS) : zlib.gzipSync(raw, { level: 6 });
+    headers['Content-Encoding'] = enc;
+    headers.Vary = headers.Vary ? `${headers.Vary}, Accept-Encoding` : 'Accept-Encoding';
+    headers['Content-Length'] = out.length;
+    res.writeHead(status, headers);
+    return res.end(out);
+  }
+  headers['Content-Length'] = raw.length;
+  res.writeHead(status, headers);
+  res.end(raw);
+}
+
+function getBootstrapCacheEntry(authed) {
+  const isDefault = config.isDefaultPassword === true;
+  const migrated = config.migratedFromSqlite === true;
+  const key = `${authed ? '1' : '0'}:${isDefault ? '1' : '0'}:${migrated ? '1' : '0'}`;
+  let entry = bootstrapCache.get(key);
+  if (entry) return entry;
+  const safeData = authed ? appData : { ...appData, bookmarks: appData.bookmarks.map(({ lanUrl, ...rest }) => rest) };
+  const payload = {
+    authenticated: authed,
+    isDefaultPassword: isDefault,
+    migratedFromSqlite: migrated,
+    data: safeData,
+  };
+  const raw = Buffer.from(JSON.stringify(payload), 'utf8');
+  entry = {
+    raw,
+    gzip: null,
+    br: null,
+    etag: makeWeakEtag(`boot:${dataRevision}:${key}:${raw.length}`),
+  };
+  bootstrapCache.set(key, entry);
+  return entry;
 }
 
 function readJsonBody(req) {
@@ -738,36 +837,88 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
 };
 
-function serveUploadedAsset(res, pathname) {
+function serveUploadedAsset(req, res, pathname) {
   const key = path.basename(pathname.slice('/uploads/'.length));
   if (!key || key.includes('..')) { res.writeHead(400); return res.end('Bad Request'); }
   const fullPath = path.join(ASSETS_DIR, key);
   if (!fullPath.startsWith(ASSETS_DIR + path.sep) || !fs.existsSync(fullPath)) { res.writeHead(404); return res.end('Not Found'); }
   const ext = path.extname(fullPath).toLowerCase();
   if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) { res.writeHead(403); return res.end('Forbidden'); }
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' });
+  const stat = fs.statSync(fullPath);
+  const etag = `W/"asset-${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+  if (isEtagMatch(req, etag)) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'public, max-age=31536000, immutable' });
+    return res.end();
+  }
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Content-Length': stat.size,
+    ETag: etag,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  });
+  if (req.method === 'HEAD') return res.end();
   fs.createReadStream(fullPath).pipe(res);
+}
+
+function getCachedStaticFile(fullPath, ext) {
+  const stat = fs.statSync(fullPath);
+  const cached = staticFileCache.get(fullPath);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached;
+  if (stat.size > 2 * 1024 * 1024) return null;
+  const raw = fs.readFileSync(fullPath);
+  const entry = {
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    raw,
+    gzip: null,
+    br: null,
+    compressible: COMPRESSIBLE_EXTS.has(ext) && raw.length > 512,
+    contentType: MIME_TYPES[ext] || 'application/octet-stream',
+    cacheControl: ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+    etag: `W/"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`,
+  };
+  staticFileCache.set(fullPath, entry);
+  return entry;
 }
 
 function serveStatic(req, res, pathname) {
   let relPath = pathname === '/' ? '/index.html' : pathname;
   try { relPath = decodeURIComponent(relPath); } catch { res.writeHead(400); return res.end('Bad Request'); }
   const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
-  const fullPath = path.join(PUBLIC_DIR, safePath);
+  let fullPath = path.join(PUBLIC_DIR, safePath);
 
   if (!(fullPath === PUBLIC_DIR || fullPath.startsWith(PUBLIC_DIR + path.sep)) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
     const fallback = path.join(PUBLIC_DIR, 'index.html');
-    if (fs.existsSync(fallback)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return fs.createReadStream(fallback).pipe(res);
-    }
-    res.writeHead(404);
-    return res.end('Not Found');
+    if (fs.existsSync(fallback)) fullPath = fallback;
+    else { res.writeHead(404); return res.end('Not Found'); }
   }
 
   const ext = path.extname(fullPath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
-  fs.createReadStream(fullPath).pipe(res);
+  const entry = getCachedStaticFile(fullPath, ext);
+  if (!entry) {
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
+    if (req.method === 'HEAD') return res.end();
+    return fs.createReadStream(fullPath).pipe(res);
+  }
+
+  if (isEtagMatch(req, entry.etag)) {
+    res.writeHead(304, { ETag: entry.etag, 'Cache-Control': entry.cacheControl, Vary: 'Accept-Encoding' });
+    return res.end();
+  }
+
+  const enc = entry.compressible ? pickEncoding(req) : '';
+  const { buf, encoding } = getEncodedBuffer(entry, enc);
+  const headers = {
+    'Content-Type': entry.contentType,
+    'Cache-Control': entry.cacheControl,
+    ETag: entry.etag,
+    'Content-Length': buf.length,
+    Vary: 'Accept-Encoding',
+  };
+  if (encoding) headers['Content-Encoding'] = encoding;
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') return res.end();
+  res.end(buf);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -783,13 +934,32 @@ const server = http.createServer(async (req, res) => {
     }
 
     if ((req.method === 'GET' || req.method === 'HEAD') && pathname.startsWith('/uploads/')) {
-      return serveUploadedAsset(res, pathname);
+      return serveUploadedAsset(req, res, pathname);
     }
 
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
       const authed = isAuthenticated(req);
-      const safeData = authed ? appData : { ...appData, bookmarks: appData.bookmarks.map(({ lanUrl, ...rest }) => rest) };
-      return sendJson(res, 200, { authenticated: authed, isDefaultPassword: config.isDefaultPassword === true, migratedFromSqlite: config.migratedFromSqlite === true, data: safeData });
+      const entry = getBootstrapCacheEntry(authed);
+      if (isEtagMatch(req, entry.etag)) {
+        res.writeHead(304, {
+          ETag: entry.etag,
+          'Cache-Control': 'private, no-cache',
+          Vary: 'Accept-Encoding, Cookie',
+        });
+        return res.end();
+      }
+      const enc = entry.raw.length > 512 ? pickEncoding(req) : '';
+      const { buf, encoding } = getEncodedBuffer(entry, enc);
+      const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'private, no-cache',
+        ETag: entry.etag,
+        Vary: 'Accept-Encoding, Cookie',
+        'Content-Length': buf.length,
+      };
+      if (encoding) headers['Content-Encoding'] = encoding;
+      res.writeHead(200, headers);
+      return res.end(buf);
     }
 
     if (req.method === 'POST' && pathname === '/api/auth/login') {
@@ -818,6 +988,7 @@ const server = http.createServer(async (req, res) => {
       config.isDefaultPassword = false;
       config.updatedAt = new Date().toISOString();
       writeJsonAtomic(CONFIG_FILE, config);
+      bumpDataRevision();
       return sendJson(res, 200, { ok: true, isDefaultPassword: false });
     }
 
@@ -826,7 +997,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       appData = sanitizeState(body);
       writeJsonAtomic(DATA_FILE, appData);
-      return sendJson(res, 200, { ok: true, data: appData });
+      bumpDataRevision();
+      return sendJson(res, 200, { ok: true, data: appData }, {}, req);
     }
 
     if (req.method === 'POST' && (pathname === '/api/inspect-url' || pathname === '/api/v1/admin/items/inspect-url')) {
@@ -907,7 +1079,8 @@ const server = http.createServer(async (req, res) => {
       if (mode === 'replace') {
         appData = sanitizeState({ settings: body.settings ? normalizedPayload.settings : appData.settings, categories: normalizedPayload.categories, bookmarks: normalizedPayload.bookmarks });
         writeJsonAtomic(DATA_FILE, appData);
-        return sendJson(res, 200, { ok: true, addedCategories: appData.categories.length, addedBookmarks: appData.bookmarks.length, data: appData });
+        bumpDataRevision();
+        return sendJson(res, 200, { ok: true, addedCategories: appData.categories.length, addedBookmarks: appData.bookmarks.length, data: appData }, {}, req);
       }
 
       const mergedCategories = appData.categories.map((c) => ({ ...c }));
@@ -954,14 +1127,28 @@ const server = http.createServer(async (req, res) => {
 
       appData = sanitizeState({ settings: appData.settings, categories: mergedCategories, bookmarks: mergedBookmarks });
       writeJsonAtomic(DATA_FILE, appData);
-      return sendJson(res, 200, { ok: true, addedCategories, addedBookmarks, data: appData });
+      bumpDataRevision();
+      return sendJson(res, 200, { ok: true, addedCategories, addedBookmarks, data: appData }, {}, req);
     }
 
     if (req.method === 'GET' && pathname === '/api/export') {
       if (!isAuthenticated(req)) return sendJson(res, 401, { error: '请先登录管理员模式' });
       const dateStr = new Date().toISOString().slice(0, 10);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="purenav-backup-${dateStr}.json"`, 'Cache-Control': 'no-store' });
-      return res.end(JSON.stringify(appData, null, 2));
+      const raw = Buffer.from(JSON.stringify(appData, null, 2), 'utf8');
+      const enc = raw.length > 1024 ? pickEncoding(req) : '';
+      const out = enc === 'br' ? zlib.brotliCompressSync(raw, BROTLI_OPTS) : (enc === 'gzip' ? zlib.gzipSync(raw, { level: 6 }) : raw);
+      const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="purenav-backup-${dateStr}.json"`,
+        'Cache-Control': 'no-store',
+        'Content-Length': out.length,
+      };
+      if (enc) {
+        headers['Content-Encoding'] = enc;
+        headers.Vary = 'Accept-Encoding';
+      }
+      res.writeHead(200, headers);
+      return res.end(out);
     }
 
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, pathname);
