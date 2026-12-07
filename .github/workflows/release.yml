@@ -2,10 +2,7 @@ name: Release image
 
 on:
   push:
-    branches: [main]
     tags: ['v*.*.*']
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -21,10 +18,10 @@ env:
 
 jobs:
   publish:
-    name: Build & push multi-arch image
+    name: Build, push multi-arch image & create release
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@v4
@@ -49,9 +46,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=ref,event=branch
             type=sha,format=short
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
             type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
           labels: |
             org.opencontainers.image.title=PureNav
@@ -70,6 +66,33 @@ jobs:
           cache-to: type=gha,mode=max,scope=purenav
           provenance: true
           sbom: true
+
+      - name: Create GitHub Release
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists, skipping creation."
+            exit 0
+          fi
+
+          VERSION="${TAG_NAME#v}"
+          IMAGE_NAME="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          EXTRA_FLAGS=()
+          if [[ "$TAG_NAME" == *-* ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+            printf -v NOTES '### Docker 镜像\n\n```bash\ndocker pull %s:%s\n```\n' "$IMAGE_NAME" "$VERSION"
+          else
+            printf -v NOTES '### Docker 镜像\n\n```bash\ndocker pull %s:%s\ndocker pull %s:latest\n```\n' "$IMAGE_NAME" "$VERSION" "$IMAGE_NAME"
+          fi
+
+          gh release create "$TAG_NAME" \
+            --title "$TAG_NAME" \
+            --notes "$NOTES" \
+            --generate-notes \
+            "${EXTRA_FLAGS[@]}"
 
       - name: Trigger deploy webhook
         if: success()

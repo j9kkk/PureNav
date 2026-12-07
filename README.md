@@ -50,8 +50,8 @@ npm test
 
 沿用原仓库的 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml`：
 
-- 推送到 `main` 分支、发布 Release 或推送语义化 tag（如 `git tag v2.0.0 && git push origin v2.0.0`），自动构建 `linux/amd64` + `linux/arm64` 多架构镜像并推送至 `ghcr.io/j9kkk/purenav`（含 `latest`、`main`、版本号与短 SHA 标签），成功后自动触发 `secrets.DEPLOY_WEBHOOK_URL`（如已配置）。
-- 每次 PR 与 `main` 推送都会运行 `ci.yml`：执行语法检查、`node:test` 集成与迁移测试，以及真实容器 `/health` 冒烟验证。
+- 推送语义化 tag（如 `git tag v0.12.2 && git push origin v0.12.2`）时触发 `release.yml`：自动构建 `linux/amd64` + `linux/arm64` 多架构镜像并推送至 `ghcr.io/j9kkk/purenav`（含 `latest`、版本号与短 SHA 标签），自动创建带变更日志与镜像拉取命令的 GitHub Release 说明，并在成功后触发 `secrets.DEPLOY_WEBHOOK_URL`（如已配置）。
+- 每次 PR 与 `main` 推送会运行 `ci.yml`：执行语法检查、`node:test` 集成与迁移测试，以及真实容器 `/health` 冒烟验证（不再因推送 `main` 触发镜像发布）。
 
 ## 键盘快捷键
 
