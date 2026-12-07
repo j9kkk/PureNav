@@ -1,6 +1,6 @@
 {
   "name": "purenav",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "PureNav — 清爽 iOS 毛玻璃风格的轻量化自托管两级个人导航与书签工作台（零第三方依赖）",
   "main": "server.js",
   "scripts": {
